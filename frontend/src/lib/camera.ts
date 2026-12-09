@@ -28,3 +28,18 @@ export async function setTorch(stream: MediaStream | null, on: boolean): Promise
     return false;
   }
 }
+
+/** Pages cannot open the browser's permission settings, so we tell people where the switch is. */
+export function cameraSettingsSteps(ua = navigator.userAgent): string[] {
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  if (ios && /CriOS|FxiOS|EdgiOS/.test(ua)) {
+    return ["Buka Pengaturan iPhone, lalu pilih browser yang kamu pakai.", "Aktifkan Kamera."];
+  }
+  if (ios) {
+    return ["Ketuk ikon aA di bilah alamat.", "Pilih Pengaturan Situs Web, lalu Kamera.", "Pilih Izinkan."];
+  }
+  if (/Android/.test(ua)) {
+    return ["Ketuk ikon di kiri alamat situs.", "Pilih Izin, lalu Kamera, lalu Izinkan."];
+  }
+  return ["Klik ikon di kiri alamat situs.", "Ubah izin Kamera menjadi Izinkan."];
+}

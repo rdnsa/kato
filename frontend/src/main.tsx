@@ -7,6 +7,16 @@ import { ToastProvider } from "./components/toast";
 import { routeTree } from "./routeTree.gen";
 import "./styles.css";
 
+// A tab opened before a deploy asks for route chunks that no longer exist; reload once to get the new build.
+window.addEventListener("vite:preloadError", (event) => {
+  const key = "kato:chunk-reload";
+  let last = 0;
+  try { last = Number(sessionStorage.getItem(key)) || 0; sessionStorage.setItem(key, String(Date.now())); } catch {}
+  if (Date.now() - last < 10_000) return;
+  event.preventDefault();
+  location.reload();
+});
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {

@@ -1,7 +1,7 @@
 import { Camera as CameraIcon, ChevronLeft, CircleCheck, LoaderCircle, Zap, ZapOff } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { hasTorch, openCamera, setTorch } from "../lib/camera";
+import { cameraSettingsSteps, hasTorch, openCamera, setTorch } from "../lib/camera";
 
 /** The server stores photos as sent, so the browser does the resizing. */
 const MAX_EDGE = 1600;
@@ -43,6 +43,8 @@ export function CameraCapture({ onConfirm, onClose, confirmLabel = "Kirim foto" 
   const [error, setError] = useState<string | null>(null);
   const [flash, setFlash] = useState(false);
   const [torch, setTorchState] = useState<boolean | null>(null);
+  const [denied, setDenied] = useState(false);
+  const [retries, setRetries] = useState(0);
 
   const stop = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -62,6 +64,7 @@ export function CameraCapture({ onConfirm, onClose, confirmLabel = "Kirim foto" 
       setTorchState(hasTorch(stream) ? false : null);
       setStage("live");
     } catch {
+      setDenied(true);
       setStage("fallback");
     }
   }, []);
@@ -178,19 +181,27 @@ export function CameraCapture({ onConfirm, onClose, confirmLabel = "Kirim foto" 
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 px-8 text-center">
           <CameraIcon className="size-10 text-page/70" aria-hidden />
           <p className="max-w-xs text-sm text-page/80">
-            Kamera tidak bisa dibuka di halaman ini. Izinkan akses kamera di browser, atau pakai kamera bawaan ponsel.
+            {denied
+              ? "Akses kamera ditolak. Izinkan kamera agar bisa memotret dari sini, atau pakai kamera bawaan ponsel."
+              : "Browser ini tidak bisa membuka kamera dari halaman. Pakai kamera bawaan ponsel."}
           </p>
           {error && (
             <p role="alert" className="max-w-xs rounded-xl bg-danger/15 px-3 py-2 text-sm text-page">
               {error}
             </p>
           )}
-          <div className="flex flex-col gap-3">
+          <div className="flex w-full max-w-xs flex-col gap-3">
+            {denied && (
+              <CameraAccessHelp
+                retried={retries > 0}
+                onRetry={() => {
+                  setRetries((n) => n + 1);
+                  void start();
+                }}
+              />
+            )}
             <button type="button" onClick={() => fileRef.current?.click()} className="min-h-12 rounded-lg bg-page px-6 font-medium text-ink">
-              Buka kamera ponsel
-            </button>
-            <button type="button" onClick={() => void start()} className="min-h-11 text-sm text-page/80 underline">
-              Coba izinkan lagi
+              Pakai kamera bawaan ponsel
             </button>
           </div>
         </div>
@@ -261,5 +272,33 @@ export function TorchButton({ on, onToggle }: { on: boolean; onToggle: () => voi
     >
       {on ? <Zap className="size-5" fill="currentColor" aria-hidden /> : <ZapOff className="size-5" aria-hidden />}
     </button>
+  );
+}
+
+/**
+ * Shown on the dark camera screens after access fails. The first tap asks the browser again;
+ * once that also fails the browser has blocked the site, so we show where to change it.
+ */
+/** `reload` suits screens with nothing to lose; the report form keeps its text by retrying in place. */
+export function CameraAccessHelp({ onRetry, retried, reload = false }: { onRetry: () => void; retried: boolean; reload?: boolean }) {
+  return (
+    <div className="flex w-full max-w-xs flex-col gap-3">
+      {retried ? (
+        <>
+          <ol className="list-decimal space-y-1.5 rounded-lg bg-page/10 py-3 pr-4 pl-9 text-left text-sm text-page/90">
+            {[...cameraSettingsSteps(), reload ? "Muat ulang halaman." : "Kembali ke sini, lalu ketuk Coba lagi."].map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+          <button type="button" onClick={reload ? () => location.reload() : onRetry} className="min-h-12 rounded-lg bg-primary px-6 font-medium text-white">
+            {reload ? "Muat ulang halaman" : "Coba lagi"}
+          </button>
+        </>
+      ) : (
+        <button type="button" onClick={onRetry} className="min-h-12 rounded-lg bg-primary px-6 font-medium text-white">
+          Izinkan akses kamera
+        </button>
+      )}
+    </div>
   );
 }

@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ChevronLeft, CircleCheck, ScanLine } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { TorchButton } from "../components/camera";
+import { CameraAccessHelp, TorchButton } from "../components/camera";
 import { hasTorch, openCamera, setTorch } from "../lib/camera";
 import { tokenFromScan } from "../lib/qr";
 
@@ -44,6 +44,7 @@ function Scan() {
   const [state, setState] = useState<State>("starting");
   const streamRef = useRef<MediaStream | null>(null);
   const [torch, setTorchState] = useState<boolean | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -54,6 +55,7 @@ function Scan() {
     let timer: ReturnType<typeof setInterval> | undefined;
     let stopped = false;
 
+    setState("starting");
     void (async () => {
       try {
         const [detect, opened] = await Promise.all([makeDetector(), openCamera()]);
@@ -89,7 +91,7 @@ function Scan() {
       clearInterval(timer);
       stream?.getTracks().forEach((t) => t.stop());
     };
-  }, [navigate]);
+  }, [navigate, attempt]);
 
   const live = state === "scanning" || state === "found" || state === "foreign";
 
@@ -142,10 +144,11 @@ function Scan() {
           </h1>
           <p className="max-w-xs text-sm text-page/80">
             {state === "denied"
-              ? "Izinkan kamera di pengaturan browser, atau buka aplikasi Kamera dan arahkan ke QR di pintu toilet."
+              ? "Izinkan kamera untuk memindai dari sini, atau buka aplikasi Kamera dan arahkan ke QR di pintu toilet."
               : "Browser ini belum bisa memindai QR. Buka aplikasi Kamera, arahkan ke QR di pintu toilet, lalu ketuk tautan yang muncul."}
           </p>
-          <Link to="/lapor/manual" className="mt-2 min-h-11 rounded-lg bg-page px-5 py-3 text-sm font-medium text-ink">
+          {state === "denied" && <CameraAccessHelp reload onRetry={() => setAttempt((n) => n + 1)} retried={attempt > 0} />}
+          <Link to="/lapor/manual" className="grid min-h-12 w-full max-w-xs place-items-center rounded-lg bg-page px-5 text-sm font-medium text-ink">
             Pilih lokasi manual
           </Link>
         </div>
