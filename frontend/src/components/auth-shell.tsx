@@ -11,7 +11,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
         <p className="mt-2 font-serif text-lg leading-relaxed text-muted">{subtitle}</p>
         <div className="mt-6 flex flex-col rounded-card border border-line bg-page p-5">{children}</div>
       </main>
-      <p className="safe-bottom pt-10 text-center text-xs text-muted">Kepedulian kecilmu, kenyamanan untuk semua.</p>
+      <div className="safe-bottom pt-10" aria-hidden />
     </div>
   );
 }

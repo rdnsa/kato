@@ -50,11 +50,10 @@ function Home() {
               Masuk manajemen
             </Link>
           </div>
-          <p className="mt-3 text-xs text-muted">Pelapor tidak perlu login atau memasang aplikasi.</p>
         </div>
       </main>
 
-      <p className="safe-bottom pt-10 text-center text-xs text-muted">Kepedulian kecilmu, kenyamanan untuk semua.</p>
+      <div className="safe-bottom pt-10" aria-hidden />
     </div>
   );
 }

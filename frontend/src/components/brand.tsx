@@ -47,7 +47,7 @@ export function AppHeader({ action, home = "/" }: { action?: ReactNode; home?: s
 }
 
 export function Footnote() {
-  return <p className="safe-bottom pt-10 text-center text-xs text-muted">Kepedulian kecilmu, kenyamanan untuk semua.</p>;
+  return <div className="safe-bottom pt-10" aria-hidden />;
 }
 
 /** Narrow single-column frame: the Figma screens are 402px wide; desktop keeps the same measure. */

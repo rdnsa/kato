@@ -19,7 +19,6 @@ function sticker(t: Toilet, logo: string) {
   <p class="place">${escapeHtml(t.building)} · Toilet ${TOILET_KIND[t.kind]} · ${escapeHtml(t.label)}</p>
   <div class="qr">${qrSvg(t.report_url)}</div>
   <p class="cta">Pindai untuk melapor <span>/ Scan to report</span></p>
-  <footer>Kepedulian kecilmu, kenyamanan untuk semua.</footer>
 </section>`;
 }
 
@@ -38,7 +37,6 @@ h1 { margin-top: 12mm; font-size: 26pt; font-weight: 600; line-height: 1.1; lett
 .qr { margin-top: 7mm; width: 78mm; height: 78mm; padding: 3mm; border: 0.3mm solid rgba(0,0,0,0.16); border-radius: 3mm; }
 .qr svg { width: 100%; height: 100%; display: block; }
 .cta { margin-top: 5mm; font-size: 14pt; font-weight: 600; }
-footer { margin-top: auto; font-size: 10pt; color: #615d59; }
 `;
 
 const FONTS = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap";

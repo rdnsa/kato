@@ -43,7 +43,7 @@ function Panel() {
         }
       />
       <Outlet />
-      <p className="pt-16 pb-32 text-center text-xs text-muted">Kepedulian kecilmu, kenyamanan untuk semua.</p>
+      <div className="pb-32" aria-hidden />
       <BottomNav />
     </div>
   );
