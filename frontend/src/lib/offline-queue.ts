@@ -11,7 +11,9 @@ import { NetworkError, postForm, type Schemas } from "../api/client";
  */
 export interface PendingReport {
   clientRequestId: string;
-  qrToken: string;
+  /** Exactly one of these: the scanned sticker or a toilet picked by hand. */
+  qrToken?: string;
+  toiletId?: string;
   description: string;
   deviceId: string;
   photo: Blob;
@@ -44,7 +46,11 @@ export function sendReport(report: PendingReport): Promise<Schemas["ReportReceip
   form.set("device_id", report.deviceId);
   form.set("client_request_id", report.clientRequestId);
   form.set("photo", report.photo, "laporan.jpg");
-  return postForm(`/api/v1/toilets/${encodeURIComponent(report.qrToken)}/reports`, form);
+  if (report.toiletId) {
+    form.set("toilet_id", report.toiletId);
+    return postForm("/api/v1/reports", form);
+  }
+  return postForm(`/api/v1/toilets/${encodeURIComponent(report.qrToken ?? "")}/reports`, form);
 }
 
 /** Sends now, or parks the report when there is no connection. */

@@ -1,11 +1,19 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
-import { ChevronDown, Eye, EyeOff, LoaderCircle, type LucideIcon } from "lucide-react";
+import { Check, ChevronDown, CircleAlert, Eye, EyeOff, LoaderCircle, type LucideIcon } from "lucide-react";
 import {
+  Children,
   forwardRef,
+  isValidElement,
+  useEffect,
   useId,
+  useRef,
   useState,
+  type ChangeEvent,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactElement,
   type ReactNode,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
@@ -82,18 +90,50 @@ interface FieldProps {
   className?: string;
 }
 
+/** Indonesian text for the browser's own constraint checks, shown under the field instead of its English bubble. */
+function validityMessage(el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement): string {
+  const v = el.validity;
+  if (v.valueMissing) return el instanceof HTMLSelectElement || el.type === "radio" ? "Pilih salah satu dulu." : "Wajib diisi.";
+  if (v.typeMismatch && el.type === "email") return "Alamat e-mail belum lengkap. Contoh: nama@upi.edu";
+  if (v.typeMismatch) return "Format isian belum benar.";
+  if (v.tooShort) return `Minimal ${(el as HTMLInputElement).minLength} karakter.`;
+  if (v.rangeUnderflow) return `Minimal ${(el as HTMLInputElement).min}.`;
+  if (v.rangeOverflow) return `Maksimal ${(el as HTMLInputElement).max}.`;
+  if (v.stepMismatch || v.badInput) return "Isi dengan angka bulat.";
+  if (v.patternMismatch) return "Format isian belum sesuai.";
+  return "Isian belum benar.";
+}
+
 export function Field({ label, hint, error, children, className }: FieldProps) {
   const id = useId();
   const noteId = `${id}-note`;
-  const note = error ?? hint;
+  const [local, setLocal] = useState<string | null>(null);
+  const shown = error ?? local;
+  const note = shown ?? hint;
+
+  const onInvalid = (e: FormEvent) => {
+    const target = e.target as HTMLInputElement;
+    e.preventDefault();
+    setLocal(validityMessage(target));
+    // The first invalid field of a submit gets focus, as the browser would have done.
+    if (!document.activeElement?.closest("[data-field-invalid]")) (target.dataset.focusProxy ? document.getElementById(target.dataset.focusProxy) : target)?.focus();
+  };
+
   return (
-    <div className={cx("flex flex-col gap-1.5", className)}>
+    <div
+      className={cx("flex flex-col gap-1.5", className)}
+      data-field-invalid={local ? "" : undefined}
+      onInvalidCapture={onInvalid}
+      onInputCapture={() => local && setLocal(null)}
+      onChangeCapture={() => local && setLocal(null)}
+    >
       <label htmlFor={id} className="text-sm font-medium text-ink">
         {label}
       </label>
-      {children({ id, describedBy: note ? noteId : undefined, invalid: Boolean(error) })}
+      {children({ id, describedBy: note ? noteId : undefined, invalid: Boolean(shown) })}
       {note && (
-        <p id={noteId} className={cx("text-xs", error ? "text-danger" : "text-muted")}>
+        <p id={noteId} className={cx("flex items-start gap-1.5 text-xs", shown ? "text-danger" : "text-muted")}>
+          {shown && <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden />}
           {note}
         </p>
       )}
@@ -155,22 +195,173 @@ export const TextArea = forwardRef<
   );
 });
 
+interface Option {
+  value: string;
+  label: ReactNode;
+  disabled: boolean;
+}
+
+/**
+ * Drop-in for `<select>` (same props, `<option>` children, `onChange(e.target.value)`),
+ * drawn as a designed list instead of the OS menu. A visually hidden native select
+ * keeps `required` and form validation working.
+ */
 export function Select({
+  id,
+  value,
+  onChange,
+  disabled,
+  required,
   invalid,
   className,
   children,
-  ...rest
+  "aria-describedby": describedBy,
 }: SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean }) {
+  const options: Option[] = Children.toArray(children)
+    .filter((c): c is ReactElement<{ value?: string; disabled?: boolean; children?: ReactNode }> => isValidElement(c))
+    .map((c) => ({ value: String(c.props.value ?? ""), label: c.props.children, disabled: Boolean(c.props.disabled) }));
+  const current = String(value ?? "");
+  const selected = options.find((o) => o.value === current);
+  const placeholder = options.find((o) => o.value === "");
+  const choices = options.filter((o) => !(o.value === "" && o.disabled));
+
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const [up, setUp] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const listId = `${id ?? "select"}-list`;
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => !rootRef.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [open]);
+
+  useEffect(() => {
+    if (open) rootRef.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [open, active]);
+
+  const show = () => {
+    if (disabled) return;
+    const rect = rootRef.current!.getBoundingClientRect();
+    setUp(window.innerHeight - rect.bottom < 280 && rect.top > window.innerHeight - rect.bottom);
+    setActive(Math.max(0, choices.findIndex((o) => o.value === current)));
+    setOpen(true);
+  };
+
+  const pick = (option: Option) => {
+    if (option.disabled) return;
+    setOpen(false);
+    rootRef.current?.querySelector("button")?.focus();
+    if (option.value !== current) onChange?.({ target: { value: option.value } } as ChangeEvent<HTMLSelectElement>);
+  };
+
+  const move = (step: number) => {
+    let next = active;
+    for (let i = 0; i < choices.length; i++) {
+      next = (next + step + choices.length) % choices.length;
+      if (!choices[next]!.disabled) break;
+    }
+    setActive(next);
+  };
+
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!open) return show();
+      move(e.key === "ArrowDown" ? 1 : -1);
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (open && choices[active]) pick(choices[active]!);
+      else show();
+    } else if (e.key === "Escape" && open) {
+      e.preventDefault();
+      setOpen(false);
+    } else if (e.key === "Tab") {
+      setOpen(false);
+    }
+  };
+
   return (
-    <div className="relative">
-      <select
+    <div ref={rootRef} className={cx("relative", className)}>
+      <button
+        type="button"
+        id={id}
+        disabled={disabled}
+        onClick={() => (open ? setOpen(false) : show())}
+        onKeyDown={onKey}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? listId : undefined}
+        aria-activedescendant={open ? `${listId}-${active}` : undefined}
+        aria-describedby={describedBy}
         aria-invalid={invalid || undefined}
-        className={cx(FIELD_BASE, "h-11 appearance-none rounded-lg pr-10 pl-3.5", className)}
-        {...rest}
+        className={cx(
+          FIELD_BASE,
+          "flex h-11 items-center rounded-lg pr-10 pl-3.5 text-left",
+          open && "border-primary ring-3 ring-primary/15",
+          !selected?.value && "text-ink/40",
+        )}
       >
-        {children}
+        <span className="truncate">{selected?.label ?? placeholder?.label ?? "Pilih"}</span>
+      </button>
+      <ChevronDown
+        className={cx("pointer-events-none absolute top-[22px] right-3.5 size-4 -translate-y-1/2 text-muted transition-transform duration-200", open && "rotate-180")}
+        aria-hidden
+      />
+      {open && (
+        <ul
+          id={listId}
+          role="listbox"
+          aria-labelledby={id}
+          className={cx(
+            "anim-toast absolute inset-x-0 z-40 max-h-64 overflow-y-auto rounded-xl border border-line bg-page p-1 shadow-[0_4px_12px_rgb(0_0_0/0.1)]",
+            up ? "bottom-full mb-1.5" : "top-full mt-1.5",
+          )}
+        >
+          {choices.map((option, i) => {
+            const isSelected = option.value === current;
+            return (
+              <li
+                key={option.value}
+                id={`${listId}-${i}`}
+                data-index={i}
+                role="option"
+                aria-selected={isSelected}
+                aria-disabled={option.disabled || undefined}
+                onPointerEnter={() => setActive(i)}
+                onClick={() => pick(option)}
+                className={cx(
+                  "flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm",
+                  i === active && "bg-ink/[0.05]",
+                  isSelected && "font-medium text-primary",
+                  option.disabled && "cursor-not-allowed opacity-40",
+                )}
+              >
+                <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                {isSelected && <Check className="size-4 shrink-0" aria-hidden />}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {/* Mirrors the value for `required` checks; never seen or focused. */}
+      <select
+        tabIndex={-1}
+        aria-hidden
+        required={required}
+        value={current}
+        onChange={() => {}}
+        data-focus-proxy={id}
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-px opacity-0"
+      >
+        {options.map((o) => (
+          <option key={o.value} value={o.value} disabled={false}>
+            {typeof o.label === "string" ? o.label : o.value}
+          </option>
+        ))}
       </select>
-      <ChevronDown className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-muted" aria-hidden />
     </div>
   );
 }

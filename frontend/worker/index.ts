@@ -119,6 +119,22 @@ async function readUpload(request: Request) {
   return { text, requirePhoto };
 }
 
+/** Reporter upload, keyed by the scanned QR or by a toilet picked from the list. */
+async function report(app: App, request: Request, target: { qrToken: string } | { toiletId: string }, upload?: Awaited<ReturnType<typeof readUpload>>) {
+  const form = upload ?? (await readUpload(request));
+  const clientRequestId = form.text("client_request_id").trim();
+  if (!new RegExp(`^${UUID}$`).test(clientRequestId)) throw invalid("client_request_id", "format tidak valid");
+  const photo = await form.requirePhoto();
+  return app.submitReport({
+    ...target,
+    description: form.text("description"),
+    photo,
+    deviceId: form.text("device_id"),
+    clientRequestId: clientRequestId.toLowerCase(),
+    clientIp: clientIp(request),
+  });
+}
+
 const sessionToken = (request: Request) =>
   request.headers
     .get("cookie")
@@ -194,23 +210,14 @@ const routes: [string, RegExp, Handler][] = [
     /^\/api\/v1\/toilets\/([^/]+)$/,
     async ({ app, params }) => json(await app.toiletForQr(params[0]!), 200, { "cache-control": "public, max-age=60" }),
   ],
+  ["GET", /^\/api\/v1\/toilets$/, async ({ app }) => json(await app.publicToilets(), 200, { "cache-control": "public, max-age=60" })],
+  ["POST", /^\/api\/v1\/toilets\/([^/]+)\/reports$/, async ({ app, params, request }) => json(await report(app, request, { qrToken: params[0]! }), 201)],
   [
     "POST",
-    /^\/api\/v1\/toilets\/([^/]+)\/reports$/,
-    async ({ app, params, request }) => {
+    /^\/api\/v1\/reports$/,
+    async ({ app, request }) => {
       const form = await readUpload(request);
-      const clientRequestId = form.text("client_request_id").trim();
-      if (!new RegExp(`^${UUID}$`).test(clientRequestId)) throw invalid("client_request_id", "format tidak valid");
-      const photo = await form.requirePhoto();
-      const receipt = await app.submitReport({
-        qrToken: params[0]!,
-        description: form.text("description"),
-        photo,
-        deviceId: form.text("device_id"),
-        clientRequestId: clientRequestId.toLowerCase(),
-        clientIp: clientIp(request),
-      });
-      return json(receipt, 201);
+      return json(await report(app, request, { toiletId: form.text("toilet_id").trim() }, form), 201);
     },
   ],
   ["GET", /^\/api\/v1\/reports\/([^/]+)$/, async ({ app, params }) => json(await app.publicTicketStatus(params[0]!))],

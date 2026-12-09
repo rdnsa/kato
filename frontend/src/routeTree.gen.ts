@@ -14,6 +14,8 @@ import { Route as ScanRouteImport } from './routes/scan'
 import { Route as AdminPanelRouteImport } from './routes/admin/_panel'
 import { Route as AdminLoginRouteImport } from './routes/admin/login'
 import { Route as AdminRegisterRouteImport } from './routes/admin/register'
+import { Route as LaporIndexRouteImport } from './routes/lapor.index'
+import { Route as LaporManualRouteImport } from './routes/lapor.manual'
 import { Route as RQrTokenRouteImport } from './routes/r.$qrToken'
 import { Route as SNumberRouteImport } from './routes/s.$number'
 import { Route as TTokenRouteImport } from './routes/t.$token'
@@ -45,6 +47,16 @@ const AdminLoginRoute = AdminLoginRouteImport.update({
 const AdminRegisterRoute = AdminRegisterRouteImport.update({
   id: '/admin/register',
   path: '/admin/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LaporIndexRoute = LaporIndexRouteImport.update({
+  id: '/lapor/',
+  path: '/lapor/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LaporManualRoute = LaporManualRouteImport.update({
+  id: '/lapor/manual',
+  path: '/lapor/manual',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RQrTokenRoute = RQrTokenRouteImport.update({
@@ -89,9 +101,11 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminPanelRouteWithChildren
   '/admin/login': typeof AdminLoginRoute
   '/admin/register': typeof AdminRegisterRoute
+  '/lapor/manual': typeof LaporManualRoute
   '/r/$qrToken': typeof RQrTokenRoute
   '/s/$number': typeof SNumberRoute
   '/t/$token': typeof TTokenRoute
+  '/lapor/': typeof LaporIndexRoute
   '/admin/manajemen': typeof AdminPanelManajemenRoute
   '/admin/rekap': typeof AdminPanelRekapRoute
   '/admin/': typeof AdminPanelIndexRoute
@@ -102,9 +116,11 @@ export interface FileRoutesByTo {
   '/scan': typeof ScanRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/register': typeof AdminRegisterRoute
+  '/lapor/manual': typeof LaporManualRoute
   '/r/$qrToken': typeof RQrTokenRoute
   '/s/$number': typeof SNumberRoute
   '/t/$token': typeof TTokenRoute
+  '/lapor': typeof LaporIndexRoute
   '/admin/manajemen': typeof AdminPanelManajemenRoute
   '/admin/rekap': typeof AdminPanelRekapRoute
   '/admin': typeof AdminPanelIndexRoute
@@ -117,9 +133,11 @@ export interface FileRoutesById {
   '/admin/_panel': typeof AdminPanelRouteWithChildren
   '/admin/login': typeof AdminLoginRoute
   '/admin/register': typeof AdminRegisterRoute
+  '/lapor/manual': typeof LaporManualRoute
   '/r/$qrToken': typeof RQrTokenRoute
   '/s/$number': typeof SNumberRoute
   '/t/$token': typeof TTokenRoute
+  '/lapor/': typeof LaporIndexRoute
   '/admin/_panel/manajemen': typeof AdminPanelManajemenRoute
   '/admin/_panel/rekap': typeof AdminPanelRekapRoute
   '/admin/_panel/': typeof AdminPanelIndexRoute
@@ -133,9 +151,11 @@ export interface FileRouteTypes {
     | '/admin'
     | '/admin/login'
     | '/admin/register'
+    | '/lapor/manual'
     | '/r/$qrToken'
     | '/s/$number'
     | '/t/$token'
+    | '/lapor/'
     | '/admin/manajemen'
     | '/admin/rekap'
     | '/admin/'
@@ -146,9 +166,11 @@ export interface FileRouteTypes {
     | '/scan'
     | '/admin/login'
     | '/admin/register'
+    | '/lapor/manual'
     | '/r/$qrToken'
     | '/s/$number'
     | '/t/$token'
+    | '/lapor'
     | '/admin/manajemen'
     | '/admin/rekap'
     | '/admin'
@@ -160,9 +182,11 @@ export interface FileRouteTypes {
     | '/admin/_panel'
     | '/admin/login'
     | '/admin/register'
+    | '/lapor/manual'
     | '/r/$qrToken'
     | '/s/$number'
     | '/t/$token'
+    | '/lapor/'
     | '/admin/_panel/manajemen'
     | '/admin/_panel/rekap'
     | '/admin/_panel/'
@@ -175,9 +199,11 @@ export interface RootRouteChildren {
   AdminPanelRoute: typeof AdminPanelRouteWithChildren
   AdminLoginRoute: typeof AdminLoginRoute
   AdminRegisterRoute: typeof AdminRegisterRoute
+  LaporManualRoute: typeof LaporManualRoute
   RQrTokenRoute: typeof RQrTokenRoute
   SNumberRoute: typeof SNumberRoute
   TTokenRoute: typeof TTokenRoute
+  LaporIndexRoute: typeof LaporIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -215,6 +241,20 @@ declare module '@tanstack/react-router' {
       path: '/admin/register'
       fullPath: '/admin/register'
       preLoaderRoute: typeof AdminRegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lapor/': {
+      id: '/lapor/'
+      path: '/lapor'
+      fullPath: '/lapor/'
+      preLoaderRoute: typeof LaporIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lapor/manual': {
+      id: '/lapor/manual'
+      path: '/lapor/manual'
+      fullPath: '/lapor/manual'
+      preLoaderRoute: typeof LaporManualRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/r/$qrToken': {
@@ -293,9 +333,11 @@ const rootRouteChildren: RootRouteChildren = {
   AdminPanelRoute: AdminPanelRouteWithChildren,
   AdminLoginRoute: AdminLoginRoute,
   AdminRegisterRoute: AdminRegisterRoute,
+  LaporManualRoute: LaporManualRoute,
   RQrTokenRoute: RQrTokenRoute,
   SNumberRoute: SNumberRoute,
   TTokenRoute: TTokenRoute,
+  LaporIndexRoute: LaporIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

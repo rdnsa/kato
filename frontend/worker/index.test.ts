@@ -251,4 +251,28 @@ describe("KATO worker", () => {
     expect(escalation.to).toBe("6281234567890@c.us");
     expect(String(escalation.body.text)).toContain("Tidak ada PIC aktif");
   });
+
+  it("lists toilets without QR tokens and takes a report for a toilet picked by hand", async () => {
+    const list = await json<{ min_description_chars: number; toilets: Record<string, unknown>[] }>(await call("GET", "/api/v1/toilets"));
+    expect(list.min_description_chars).toBe(15);
+    const picked = list.toilets.find((t) => t.building === "Gedung C")!;
+    expect(picked).toEqual({ id: expect.any(String), building: "Gedung C", floor: 2, kind: "female", label: "WC 1" });
+    expect(JSON.stringify(list)).not.toContain(qrToken);
+
+    geminiAnswer = { relevant: true, reason: "Sabun habis.", duplicate_of: null, categories: ["supplies"], task_suggestion: "Isi sabun." };
+    const form = new FormData();
+    form.set("toilet_id", String(picked.id));
+    form.set("description", "Sabun cuci tangan habis sejak pagi");
+    form.set("device_id", "device-manual-0001");
+    form.set("client_request_id", "5d2a6c1b-3e4f-4a5b-9c6d-7e8f9a0b1c2d");
+    form.set("photo", new File([fakeJpeg(4)], "foto.jpg"));
+    const response = await call("POST", "/api/v1/reports", { form });
+    expect(response.status).toBe(201);
+    const { ticket_number } = await json<{ ticket_number: string }>(response);
+    expect(await json(await call("GET", `/api/v1/reports/${ticket_number}`))).toMatchObject({ location: "Gedung C · Lt 2 · Perempuan · WC 1" });
+
+    form.set("toilet_id", "not-a-uuid");
+    form.set("client_request_id", "6e3b7d2c-4f5a-4b6c-8d7e-9f0a1b2c3d4e");
+    expect((await call("POST", "/api/v1/reports", { form })).status).toBe(404);
+  });
 });

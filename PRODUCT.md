@@ -18,11 +18,11 @@ KATO turns a toilet complaint into a tracked ticket in one pass: photo and descr
 
 ## Positioning
 
-One QR per toilet means the location is never typed or guessed. Every step (report, validation, assignment, acceptance, proof) lands in one append-only audit trail, so recaps come from evidence instead of paper checklists.
+One QR per toilet fills the location in without typing; reporters who cannot scan pick the building, floor and toilet from a list instead (added 2026-12-09). Every step (report, validation, assignment, acceptance, proof) lands in one append-only audit trail, so recaps come from evidence instead of paper checklists.
 
 ## Operating Context
 
-- Reporting flow: scan QR, describe, photograph, send, follow the ticket status page.
+- Reporting flow: scan QR (or pick the toilet by hand), describe, photograph, send, follow the ticket status page.
 - Staff flow: WhatsApp message with a signed task link and a poll to accept or decline; proof photo must come from the camera and must differ from the report photo.
 - Supervisor flow: live ticket list, escalation handling (no PIC, response timeout, declined, AI unavailable), monthly report e-mailed as Excel.
 - Campus buildings: Ki Hajar Dewantara (Lt. 2–4), Dewi Sartika (Lt. 1–5), RA. Kartini, Mohamad Yamin, Dr. Sutomo; zones Utara/Selatan; toilets for Laki-laki, Perempuan, Disabilitas.

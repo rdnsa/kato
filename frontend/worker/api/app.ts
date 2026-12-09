@@ -209,7 +209,9 @@ const staffView = (s: Staff): S["StaffView"] => ({ id: s.id, name: s.name, whats
 const receipt = (t: Ticket): S["ReportReceipt"] => ({ ticket_number: t.number, status: t.status });
 
 export interface SubmitReport {
-  qrToken: string;
+  /** Scanned sticker, or a toilet picked by hand from the public list. */
+  qrToken?: string;
+  toiletId?: string;
   description: string;
   photo: Uint8Array;
   deviceId: string;
@@ -277,6 +279,12 @@ export class App {
     return toilet;
   }
 
+  private async activeToiletById(id: string) {
+    const toilet = /^[0-9a-f-]{36}$/i.test(id) ? await this.db.toilet(id.toLowerCase()) : null;
+    if (!toilet?.is_active) throw notFound("toilet");
+    return toilet;
+  }
+
   private async findStaff(id: string) {
     const staff = await this.db.staff(id);
     if (!staff) throw notFound("staff");
@@ -324,11 +332,20 @@ export class App {
     return { building: toilet.building, floor: toilet.floor, kind: toilet.kind, label: toilet.label, min_description_chars: settings.min_description_chars };
   }
 
+  /** Active toilets for picking a location by hand; QR tokens stay private. */
+  async publicToilets() {
+    const [all, settings] = await Promise.all([this.db.toilets(), this.settings()]);
+    return {
+      min_description_chars: settings.min_description_chars,
+      toilets: all.filter((t) => t.is_active).map(({ id, building, floor, kind, label }) => ({ id, building, floor, kind, label })),
+    };
+  }
+
   /** FR-02/FR-03: the ticket number comes back immediately; AI validation runs as a job. */
   async submitReport(input: SubmitReport): Promise<S["ReportReceipt"]> {
     const existing = await this.db.ticketByClientRequest(input.clientRequestId);
     if (existing) return receipt(existing);
-    const toilet = await this.activeToiletByQr(input.qrToken);
+    const toilet = input.toiletId ? await this.activeToiletById(input.toiletId) : await this.activeToiletByQr(input.qrToken ?? "");
     const settings = await this.settings();
     const description = parseDescription(input.description, settings.min_description_chars);
     const deviceId = input.deviceId.trim();

@@ -1,6 +1,7 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/react-router";
-import { ChartColumn, LayoutGrid, Settings2, type LucideIcon } from "lucide-react";
+import { ChartColumn, LayoutGrid, LogOut, Settings2, type LucideIcon } from "lucide-react";
+import { useRef } from "react";
 import { api, isUnauthorized, unwrap } from "../../api/client";
 import { AppHeader } from "../../components/brand";
 import { Button } from "../../components/ui";
@@ -23,6 +24,7 @@ function Panel() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   useTicketEvents();
+  const confirmRef = useRef<HTMLDialogElement>(null);
 
   const logout = useMutation({
     mutationFn: () => unwrap(api.POST("/api/v1/admin/auth/logout")),
@@ -37,7 +39,7 @@ function Panel() {
       <AppHeader
         home="/admin"
         action={
-          <Button variant="secondary" size="sm" loading={logout.isPending} onClick={() => logout.mutate()}>
+          <Button variant="secondary" size="sm" loading={logout.isPending} onClick={() => confirmRef.current?.showModal()}>
             Keluar
           </Button>
         }
@@ -45,6 +47,7 @@ function Panel() {
       <Outlet />
       <div className="pb-32" aria-hidden />
       <BottomNav />
+      <LogoutDialog dialogRef={confirmRef} pending={logout.isPending} onConfirm={() => logout.mutate()} />
     </div>
   );
 }
@@ -94,5 +97,39 @@ function BottomNav() {
         </Link>
       </div>
     </nav>
+  );
+}
+
+/** Asks before signing out; Escape or a tap on the backdrop cancels. */
+function LogoutDialog({ dialogRef, pending, onConfirm }: { dialogRef: React.RefObject<HTMLDialogElement | null>; pending: boolean; onConfirm: () => void }) {
+  const { data: me } = useSuspenseQuery(meQuery);
+  const close = () => dialogRef.current?.close();
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="logout-title"
+      onClick={(e) => e.target === e.currentTarget && !pending && close()}
+      className="m-auto w-[calc(100%-2.5rem)] max-w-sm rounded-card border border-line bg-page p-0 text-ink shadow-[0_4px_12px_rgb(0_0_0/0.1)] backdrop:bg-ink/30"
+    >
+      <div className="p-5">
+        <span className="grid size-10 place-items-center rounded-full bg-danger/8 text-danger">
+          <LogOut className="size-5" aria-hidden />
+        </span>
+        <h2 id="logout-title" className="mt-4 text-heading font-semibold">
+          Keluar dari akun?
+        </h2>
+        <p className="mt-1.5 text-sm text-muted">
+          Anda masuk sebagai {me.name}. Setelah keluar, Anda perlu masuk lagi untuk membuka dashboard.
+        </p>
+        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button variant="secondary" disabled={pending} onClick={close} autoFocus>
+            Batal
+          </Button>
+          <Button variant="danger" loading={pending} onClick={onConfirm}>
+            Ya, keluar
+          </Button>
+        </div>
+      </div>
+    </dialog>
   );
 }

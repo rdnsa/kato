@@ -1,5 +1,7 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
+import { ChevronLeft, House } from "lucide-react";
 import type { ReactNode } from "react";
+import { buttonClass } from "./ui";
 
 /**
  * UPI emblem (Lambang almamater, from logo-upi.svg). The black half follows
@@ -31,7 +33,8 @@ export function Wordmark({ to = "/" }: { to?: string }) {
   return (
     <Link to={to} className="flex items-center gap-2 rounded-full font-display text-[17px] font-semibold tracking-[-0.01em]">
       <Emblem className="size-7" />
-      Kato Report
+      {/* Below 400px the header buttons need the room; the emblem stays as the home link. */}
+      <span className="whitespace-nowrap max-[399px]:sr-only">Kato Report</span>
     </Link>
   );
 }
@@ -54,5 +57,32 @@ export function Footnote() {
 export function Screen({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   return (
     <div className={`mx-auto flex min-h-dvh w-full flex-col px-5 ${wide ? "max-w-5xl" : "max-w-md"}`}>{children}</div>
+  );
+}
+
+/**
+ * Header actions: "Kembali" returns to the previous screen (or `fallback` when the page
+ * was opened directly), plus a home shortcut on screens deeper than one step.
+ */
+export function BackNav({ fallback = "/", onBack, home = fallback !== "/" }: { fallback?: string; onBack?: () => void; home?: boolean }) {
+  const router = useRouter();
+  const back = () => {
+    if (onBack) return onBack();
+    if (router.history.canGoBack()) return router.history.back();
+    void router.navigate({ to: fallback });
+  };
+  return (
+    <div className="flex items-center gap-2">
+      <button type="button" onClick={back} className={buttonClass("secondary", "sm", "gap-1 pl-2")}>
+        <ChevronLeft className="size-4" aria-hidden />
+        Kembali
+      </button>
+      {home && (
+        <Link to="/" className={buttonClass("secondary", "sm", "gap-1.5")}>
+          <House className="size-4" aria-hidden />
+          Beranda
+        </Link>
+      )}
+    </div>
   );
 }

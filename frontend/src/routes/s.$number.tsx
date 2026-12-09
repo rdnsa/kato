@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Check } from "lucide-react";
 import { api, errorMessage, unwrap, type Schemas } from "../api/client";
-import { AppHeader, Footnote, Screen } from "../components/brand";
+import { AppHeader, BackNav, Footnote, Screen } from "../components/brand";
 import { Badge, ButtonLink, Notice, Skeleton } from "../components/ui";
 import { formatDateTime } from "../lib/format";
 import { TICKET_STATUS } from "../lib/labels";
@@ -15,6 +15,7 @@ const FINAL: Schemas["TicketStatus"][] = ["resolved", "rejected", "duplicate"];
 
 /** Where the reporter lands after sending; it refreshes itself until the ticket is closed. */
 function ReportStatus() {
+  const navigate = useNavigate();
   const { number } = Route.useParams();
   const status = useQuery({
     queryKey: ["report-status", number],
@@ -24,7 +25,7 @@ function ReportStatus() {
 
   return (
     <Screen>
-      <AppHeader />
+      <AppHeader action={<BackNav onBack={() => void navigate({ to: "/" })} />} />
       <main className="flex flex-1 flex-col pt-4">
         <p className="text-sm text-muted">Nomor laporan</p>
         <h1 className="text-display font-semibold tabular">{number}</h1>

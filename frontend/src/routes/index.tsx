@@ -24,7 +24,7 @@ function Home() {
           <h1 className="text-[2.5rem] leading-[1.08] font-semibold tracking-[-0.035em] md:text-[3.5rem]">
             Toilet kotor atau rusak? <span className="text-primary">Lapor dari sini.</span>
           </h1>
-          <p className="mt-4 max-w-md font-serif text-lg leading-relaxed text-muted">
+          <p className="mt-4 max-w-md text-[15px] leading-relaxed text-muted">
             Laporan langsung sampai ke petugas kebersihan di gedung itu, dan Anda bisa memantau statusnya.
           </p>
 
@@ -43,7 +43,7 @@ function Home() {
           </ol>
 
           <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-            <Link to="/scan" className={buttonClass("primary", "lg", "sm:px-6")}>
+            <Link to="/lapor" className={buttonClass("primary", "lg", "sm:px-6")}>
               Laporkan keluhan <ArrowRight className="size-4" aria-hidden />
             </Link>
             <Link to="/admin" className={buttonClass("secondary", "lg", "sm:px-6")}>

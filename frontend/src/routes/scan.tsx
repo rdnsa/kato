@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ChevronLeft, CircleCheck, ScanLine } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { TorchButton } from "../components/camera";
@@ -145,6 +145,9 @@ function Scan() {
               ? "Izinkan kamera di pengaturan browser, atau buka aplikasi Kamera dan arahkan ke QR di pintu toilet."
               : "Browser ini belum bisa memindai QR. Buka aplikasi Kamera, arahkan ke QR di pintu toilet, lalu ketuk tautan yang muncul."}
           </p>
+          <Link to="/lapor/manual" className="mt-2 min-h-11 rounded-lg bg-page px-5 py-3 text-sm font-medium text-ink">
+            Pilih lokasi manual
+          </Link>
         </div>
       )}
     </div>
