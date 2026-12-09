@@ -2,8 +2,20 @@ import { Camera as CameraIcon, ChevronLeft, CircleCheck, LoaderCircle } from "lu
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-/** Longest edge sent to the server; the API re-encodes to 1600px anyway. */
-const MAX_EDGE = 2048;
+/** The server stores photos as sent, so the browser does the resizing. */
+const MAX_EDGE = 1600;
+
+/** Draws onto a canvas and re-encodes: applies the rotation, drops EXIF/GPS, turns HEIC into JPEG. */
+function toJpeg(source: CanvasImageSource, width: number, height: number): Promise<Blob> {
+  const scale = Math.min(1, MAX_EDGE / Math.max(width, height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  canvas.getContext("2d")!.drawImage(source, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("encode failed"))), "image/jpeg", 0.82),
+  );
+}
 
 type Stage = "starting" | "live" | "review" | "fallback";
 
@@ -83,12 +95,7 @@ export function CameraCapture({ onConfirm, onClose, confirmLabel = "Kirim foto" 
   const shoot = () => {
     const video = videoRef.current;
     if (!video || !video.videoWidth) return;
-    const scale = Math.min(1, MAX_EDGE / Math.max(video.videoWidth, video.videoHeight));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(video.videoWidth * scale);
-    canvas.height = Math.round(video.videoHeight * scale);
-    canvas.getContext("2d")!.drawImage(video, 0, 0, canvas.width, canvas.height);
-    canvas.toBlob((blob) => blob && keep(blob), "image/jpeg", 0.88);
+    void toJpeg(video, video.videoWidth, video.videoHeight).then(keep);
   };
 
   const retake = () => {
@@ -168,8 +175,13 @@ export function CameraCapture({ onConfirm, onClose, confirmLabel = "Kirim foto" 
           <p className="max-w-xs text-sm text-page/80">
             Kamera tidak bisa dibuka di halaman ini. Izinkan akses kamera di browser, atau pakai kamera bawaan ponsel.
           </p>
+          {error && (
+            <p role="alert" className="max-w-xs rounded-xl bg-danger/15 px-3 py-2 text-sm text-page">
+              {error}
+            </p>
+          )}
           <div className="flex flex-col gap-3">
-            <button type="button" onClick={() => fileRef.current?.click()} className="min-h-12 rounded-full bg-page px-6 font-semibold text-ink">
+            <button type="button" onClick={() => fileRef.current?.click()} className="min-h-12 rounded-lg bg-page px-6 font-medium text-ink">
               Buka kamera ponsel
             </button>
             <button type="button" onClick={() => void start()} className="min-h-11 text-sm text-page/80 underline">
@@ -181,10 +193,10 @@ export function CameraCapture({ onConfirm, onClose, confirmLabel = "Kirim foto" 
 
       {stage === "review" && (
         <div className="safe-bottom absolute inset-x-0 bottom-0 flex justify-center px-6">
-          <div className="anim-rise w-full max-w-xs rounded-[28px] bg-page/90 p-3.5 text-ink shadow-[0_12px_40px_rgb(0_0_0/0.35)] backdrop-blur-xl">
+          <div className="anim-rise w-full max-w-xs rounded-xl bg-page p-3.5 text-ink shadow-[0_4px_12px_rgb(0_0_0/0.1)]">
             <p className="px-2 pt-1 pb-3 text-sm">Pastikan foto jelas dan seluruh kondisi toilet terlihat.</p>
             {error && (
-              <p role="alert" className="mx-1 mb-3 rounded-2xl bg-danger/10 px-3 py-2 text-sm text-danger">
+              <p role="alert" className="mx-1 mb-3 rounded-xl bg-danger/10 px-3 py-2 text-sm text-danger">
                 {error}
               </p>
             )}
@@ -192,7 +204,7 @@ export function CameraCapture({ onConfirm, onClose, confirmLabel = "Kirim foto" 
               type="button"
               onClick={() => void confirm()}
               disabled={busy}
-              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-info font-semibold text-page disabled:opacity-70"
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary font-medium text-white disabled:opacity-70"
             >
               {busy && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
               {busy ? "Mengirim…" : confirmLabel}
@@ -201,7 +213,7 @@ export function CameraCapture({ onConfirm, onClose, confirmLabel = "Kirim foto" 
               type="button"
               onClick={retake}
               disabled={busy}
-              className="mt-2 min-h-12 w-full rounded-full bg-ink/[0.07] font-semibold text-danger disabled:opacity-50"
+              className="mt-2 min-h-12 w-full rounded-lg bg-ink/[0.05] font-medium text-danger disabled:opacity-50"
             >
               Foto ulang
             </button>
@@ -218,7 +230,11 @@ export function CameraCapture({ onConfirm, onClose, confirmLabel = "Kirim foto" 
         onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = "";
-          if (file) keep(file);
+          if (!file) return;
+          createImageBitmap(file, { imageOrientation: "from-image" })
+            .then((bitmap) => toJpeg(bitmap, bitmap.width, bitmap.height).finally(() => bitmap.close()))
+            .then(keep)
+            .catch(() => setError("Foto tidak dapat dibaca. Ambil ulang dengan kamera."));
         }}
       />
     </div>,

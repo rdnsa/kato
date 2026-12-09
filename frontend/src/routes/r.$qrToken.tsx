@@ -59,7 +59,7 @@ function ReportForm() {
       <Screen>
         <AppHeader />
         <main className="flex flex-1 flex-col gap-4 pt-8">
-          <h1 className="text-title font-bold">QR tidak bisa dipakai</h1>
+          <h1 className="text-title font-semibold">QR tidak bisa dipakai</h1>
           <Notice tone="danger">{errorMessage(toilet.error)}</Notice>
           <p className="text-sm text-muted">
             Stiker ini mungkin sudah diganti. Coba pindai QR lain di toilet yang sama, atau sampaikan ke petugas kebersihan.
@@ -110,7 +110,7 @@ function ReportForm() {
         <AppHeader />
         <main className="flex flex-1 flex-col gap-4 pt-8">
           <CloudOff className="size-8 text-muted" aria-hidden />
-          <h1 className="text-title font-bold">Laporan disimpan di ponsel ini</h1>
+          <h1 className="text-title font-semibold">Laporan disimpan di ponsel ini</h1>
           <p className="text-muted">
             Sinyal sedang tidak ada. Laporan dan fotonya terkirim otomatis begitu ponsel kembali online, selama halaman Kato
             dibuka lagi.
@@ -136,7 +136,7 @@ function ReportForm() {
     <Screen>
       <AppHeader />
       <main className="flex flex-1 flex-col pt-4">
-        <h1 className="text-display font-bold">Laporkan kondisi toilet</h1>
+        <h1 className="text-display font-semibold">Laporkan kondisi toilet</h1>
         <p className="mt-2 text-muted">Lokasi terisi otomatis dari QR yang kamu pindai.</p>
 
         <Panel className="mt-6" aria-label="Lokasi toilet">
@@ -155,7 +155,7 @@ function ReportForm() {
             if (!tooShort) setCamera(true);
           }}
         >
-          <h2 className="text-heading font-bold">Deskripsi masalah</h2>
+          <h2 className="text-heading font-semibold">Deskripsi masalah</h2>
           <Field
             label="Ceritakan yang kamu lihat"
             className="mt-3"
@@ -185,7 +185,7 @@ function ReportForm() {
             ))}
           </div>
 
-          <h2 className="mt-8 text-heading font-bold">Foto kondisi</h2>
+          <h2 className="mt-8 text-heading font-semibold">Foto kondisi</h2>
           <p className="mt-1.5 text-sm text-muted">
             Foto diambil langsung dari kamera saat ini juga, lalu laporan langsung terkirim. Wajah orang jangan ikut terfoto.
           </p>
@@ -212,7 +212,7 @@ function LocationItem({ label, value, wide }: { label: string; value: string; wi
   return (
     <div className={wide ? "col-span-2" : undefined}>
       <dt className="text-xs font-semibold">{label}</dt>
-      <dd className="mt-1.5 flex h-12 items-center gap-2 rounded-full bg-surface px-4 text-sm">
+      <dd className="mt-1.5 flex h-12 items-center gap-2 rounded-lg bg-canvas px-3.5 text-sm">
         {wide && <MapPin className="size-4 shrink-0 text-muted" aria-hidden />}
         <span className="truncate">{value}</span>
       </dd>

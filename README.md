@@ -12,45 +12,42 @@ Product context and design principles live in [PRODUCT.md](PRODUCT.md).
 
 | Path | What |
 |---|---|
-| `backend/` | Rust (Axum) API, Cargo workspace: `domain` → `application` → `infrastructure` → `api` |
-| `backend/migrations/` | Postgres schema, applied automatically at startup |
 | `frontend/` | React 19 + Vite 8 + TanStack Router/Query + Tailwind v4 web app |
-| `frontend/worker/` | Cloudflare Worker: serves the app and proxies `/api/*` to the VPS |
-| `deploy/` | Docker Compose for the VPS (api, postgres, redis, openwa, cloudflared), `bootstrap.sh`, and campus seeds in `seed/` |
+| `frontend/worker/` | Cloudflare Worker: serves the app, runs the API (`/api/*`) and the per-minute cron |
+| `frontend/migrations/` | D1 schema |
+| `deploy/seed/` | Campus areas, toilets and staff for D1 |
 | `docs/` | [Architecture](docs/architecture.md), [deployment](docs/deployment.md), [decisions](docs/adr/) |
+
+Until December 2026 the API was a Rust service on a VPS; it lives in git history before the Cloudflare-only move ([ADR 7](docs/adr/0007-cloudflare-only.md)).
 
 ## Local development
 
-Needs Rust 1.90+, Node 22.12+ and Docker or Podman.
+Needs Node 22.12+. Everything runs locally: Wrangler simulates D1 and R2 in `frontend/.wrangler/`.
 
 ```sh
-# Postgres and Redis
-docker run -d --name kato-pg -e POSTGRES_USER=kato -e POSTGRES_PASSWORD=kato -e POSTGRES_DB=kato -p 55432:5432 postgres:18-alpine
-docker run -d --name kato-redis -p 56379:6379 redis:8-alpine
+cd frontend
+npm install
+cp .dev.vars.example .dev.vars    # fill in APP_SECRET, GEMINI_API_KEYS, SUPERVISOR_SIGNUP_CODE
+npm run db:migrate:local
+npx wrangler d1 execute kato-upi --local --file ../deploy/seed/campus.sql
+npm run build                     # the Worker serves dist/ for non-API paths
 
-# API on 127.0.0.1:8080
-cp deploy/.env.example backend/.env   # then edit, see below
-cd backend && cargo run -p kato-api
-
-# Web app on localhost:5173, proxies /api to the API
-cd frontend && npm install && npm run dev
+npm run dev:api                   # API on 127.0.0.1:8787
+npm run dev                       # web app on localhost:5173, proxies /api to the API
 ```
 
-For `backend/.env` in development set `DATABASE_URL=postgres://kato:kato@127.0.0.1:55432/kato`, `REDIS_URL=redis://127.0.0.1:56379`, `PUBLIC_BASE_URL=http://localhost:5173`, `COOKIE_SECURE=false`, `LOG_FORMAT=pretty`, `PHOTO_DIR=./data/photos`, `OPENWA_URL=http://127.0.0.1:2785`, any `SUPERVISOR_SIGNUP_CODE`, and real `GEMINI_API_KEYS`. WhatsApp and e-mail calls fail without OpenWA and Resend, and the job queue retries them, so reporting and the dashboard still work.
-
-`backend/.env` is git-ignored. Never commit API keys.
+Without an OpenWA gateway and Resend key, WhatsApp and e-mail jobs fail and retry, so reporting and the dashboard still work. The cron does not fire under `wrangler dev`; open `http://127.0.0.1:8787/cdn-cgi/handler/scheduled` to run it once. `.dev.vars` is git-ignored. Never commit API keys.
 
 ## Checks
 
 ```sh
-cd backend  && cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
 cd frontend && npx vite build && npx tsc -b && npx vitest run
 ```
 
-`npx vite build` regenerates `src/routeTree.gen.ts`, which the type check needs. After changing the API, regenerate the client types with `npm run api:types` while the API is running.
+`npx vite build` regenerates `src/routeTree.gen.ts`, which the type check needs. The Worker tests in `worker/index.test.ts` run the API end to end against local D1 and R2, with Gemini and OpenWA stubbed.
 
-CI (`.github/workflows/ci.yml`) runs the same checks, publishes the multi-arch API image to GHCR on `main` and tags, and deploys the Worker on `v*` tags.
+CI (`.github/workflows/ci.yml`) runs the same checks and deploys on `v*` tags.
 
 ## Deployment
 
-One VPS behind Cloudflare Tunnel plus one Cloudflare Worker. Step by step: [docs/deployment.md](docs/deployment.md).
+One Cloudflare Worker with D1, R2 and a cron trigger: [docs/deployment.md](docs/deployment.md).

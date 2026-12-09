@@ -41,7 +41,7 @@ export function ToiletsSection() {
   return (
     <>
       <Panel className="mt-6">
-        <h2 className="text-heading font-bold">Tambah toilet</h2>
+        <h2 className="text-heading font-semibold">Tambah toilet</h2>
         <p className="mt-1 text-sm text-muted">Setiap toilet mendapat QR sendiri. Cetak dan tempel di pintu toilet tersebut.</p>
         <ToiletForm
           key={formKey}
@@ -72,7 +72,7 @@ export function ToiletsSection() {
       )}
       <div className="flex flex-col gap-2">
         {groups.map(({ building, list, floors }) => (
-          <details key={building} className="group rounded-card border border-line" open={groups.length === 1}>
+          <details key={building} className="group rounded-card border border-line bg-page" open={groups.length === 1}>
             <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
               <span className="min-w-0 flex-1">
                 <span className="block font-bold">{building}</span>
@@ -145,7 +145,7 @@ function ToiletRow({ toilet, areas, buildings }: { toilet: Toilet; areas: Area[]
 
   if (mode === "edit") {
     return (
-      <li className="rounded-2xl border border-line p-4 md:col-span-2">
+      <li className="rounded-xl border border-line p-4 md:col-span-2">
         <p className="text-sm font-semibold">Ubah toilet {toilet.label}</p>
         <ToiletForm
           initial={toilet}
@@ -164,10 +164,10 @@ function ToiletRow({ toilet, areas, buildings }: { toilet: Toilet; areas: Area[]
   }
 
   return (
-    <li className={`flex flex-col gap-3 rounded-2xl bg-surface p-4 ${toilet.is_active ? "" : "opacity-70"}`}>
+    <li className={`flex flex-col gap-3 rounded-lg bg-canvas p-4 ${toilet.is_active ? "" : "opacity-70"}`}>
       <div className="flex gap-4">
         <div
-          className="size-24 shrink-0 overflow-hidden rounded-xl bg-page p-1 [&_svg]:size-full"
+          className="size-24 shrink-0 overflow-hidden rounded-lg border border-line bg-page p-1 [&_svg]:size-full"
           role="img"
           aria-label={`QR untuk toilet ${toilet.label}`}
           dangerouslySetInnerHTML={{ __html: qrSvg(toilet.report_url) }}

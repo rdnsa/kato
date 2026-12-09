@@ -1,68 +1,64 @@
 -- Cleaning staff and the areas they receive tasks for, from the placement letter
--- "Penempatan Lokasi Kerja PHL dan OB 2026" (same people as the AI-complaint project).
+-- "Penempatan Lokasi Kerja PHL dan OB 2026" (same people as the AI-complaint project), for Cloudflare D1.
 --
 -- Phone numbers are personal data, so they stay out of git:
 --   cp deploy/seed/staff.example.sql deploy/seed/staff.sql   # git-ignored; fill in every WhatsApp number
---   docker compose -f /opt/kato/docker-compose.yml exec -T postgres psql -U kato -d kato -v ON_ERROR_STOP=1 < deploy/seed/staff.sql
+--   npx wrangler d1 execute kato-upi --remote --file ../deploy/seed/staff.sql      (from frontend/)
 -- Run deploy/seed/campus.sql first. Safe to re-run: staff are matched by name, their number and areas
 -- are replaced with the ones listed. Rows without a number are skipped. Several staff may share a number.
+-- Numbers: 0812…, 812… and 62812… all become 62812…; keep them 10-15 digits like the dashboard requires.
+--
+-- Iqbal and Feri also take Gedung A Lt. 1, which the letter leaves unassigned (decided 2026-12-09).
+-- Zidan's title says "Gedung Lab" but his placement is Gedung Sutomo, which is Gedung I (confirmed 2026-12-09).
+-- Romulus (technician and grass cutter for the whole campus) is left out: an area would put him in the
+-- toilet-task rotation.
 
-DO $$
-DECLARE
-    r record;
-    wa text;
-    sid uuid;
-    linked int;
-BEGIN
-    FOR r IN SELECT * FROM (VALUES
-        -- The letter names nobody for Gedung A Lt. 1. Iqbal and Feri take it (decided 2026-12-09): they already
-        -- work the ground level of Gedung A (yard, its windows, its rubbish) and had only the two mosque toilets.
-        ('Muhammad Iqbal Maulana', '', ARRAY['Gedung B – Masjid At-Tarbiyah', 'Gedung A – Isola Lt. 1']),
-        ('Feri Agus Sobari',       '', ARRAY['Gedung B – Masjid At-Tarbiyah', 'Gedung A – Isola Lt. 1']),
-        ('Joko Waluyo',            '', ARRAY['Gedung A – Isola Lt. 2–4']),
-        ('Sri',                    '', ARRAY['Gedung C – Gedung Orange Lt. 1–3']),
-        ('Miranda',                '', ARRAY['Gedung C – Gedung Orange Lt. 1–3']),
-        ('Jajang',                 '', ARRAY['Gedung C – Gedung Orange Lt. 4–5']),
-        ('Rusman',                 '', ARRAY['Gedung G – Gedung Aula']),
-        ('Riki Rukmantara',        '', ARRAY['Gedung G – Gedung Aula']),
-        ('Gilang Abdul Aziz',      '', ARRAY['Gedung H – Gedung Lab']),
-        -- Zidan's title says "Gedung Lab" but his placement is Gedung Sutomo, which is Gedung I (IoT) (confirmed 2026-12-09).
-        ('Zidan Muhammad S',       '', ARRAY['Gedung I – Gedung IoT'])
-        -- Romulus (technician and grass cutter for the whole campus) is left out: the app requires at least
-        -- one area per staff member, and an area would put him in the toilet-task rotation.
-    ) AS s(name, whatsapp, areas)
-    LOOP
-        -- Same rules as the API: 0812… and 812… become 62812…, 10 to 15 digits.
-        wa := regexp_replace(r.whatsapp, '[\s().+-]', '', 'g');
-        IF wa = '' THEN
-            RAISE NOTICE 'skipped %: no WhatsApp number yet', r.name;
-            CONTINUE;
-        END IF;
-        wa := regexp_replace(regexp_replace(wa, '^0', '62'), '^8', '628');
-        IF wa !~ '^[0-9]{10,15}$' THEN
-            RAISE EXCEPTION 'invalid WhatsApp number for %: %', r.name, r.whatsapp;
-        END IF;
-        IF cardinality(r.areas) = 0 THEN
-            RAISE EXCEPTION '% needs at least one area, like in the app', r.name;
-        END IF;
+CREATE TABLE IF NOT EXISTS _seed_staff (name TEXT NOT NULL, whatsapp TEXT NOT NULL, area TEXT NOT NULL);
+DELETE FROM _seed_staff;
+INSERT INTO _seed_staff (name, whatsapp, area) VALUES
+    ('Muhammad Iqbal Maulana', '', 'Gedung B – Masjid At-Tarbiyah'),
+    ('Muhammad Iqbal Maulana', '', 'Gedung A – Isola Lt. 1'),
+    ('Feri Agus Sobari', '', 'Gedung B – Masjid At-Tarbiyah'),
+    ('Feri Agus Sobari', '', 'Gedung A – Isola Lt. 1'),
+    ('Joko Waluyo', '', 'Gedung A – Isola Lt. 2–4'),
+    ('Sri', '', 'Gedung C – Gedung Orange Lt. 1–3'),
+    ('Miranda', '', 'Gedung C – Gedung Orange Lt. 1–3'),
+    ('Jajang', '', 'Gedung C – Gedung Orange Lt. 4–5'),
+    ('Rusman', '', 'Gedung G – Gedung Aula'),
+    ('Riki Rukmantara', '', 'Gedung G – Gedung Aula'),
+    ('Gilang Abdul Aziz', '', 'Gedung H – Gedung Lab'),
+    ('Zidan Muhammad S', '', 'Gedung I – Gedung IoT');
 
-        SELECT id INTO sid FROM staff WHERE lower(name) = lower(r.name) ORDER BY created_at LIMIT 1;
-        IF FOUND THEN
-            UPDATE staff SET whatsapp = wa, updated_at = now() WHERE id = sid;
-        ELSE
-            INSERT INTO staff (id, name, whatsapp) VALUES (uuidv7(), r.name, wa) RETURNING id INTO sid;
-        END IF;
+UPDATE _seed_staff SET whatsapp = replace(replace(replace(replace(replace(replace(whatsapp, ' ', ''), '-', ''), '+', ''), '(', ''), ')', ''), '.', '');
+UPDATE _seed_staff SET whatsapp = CASE
+    WHEN whatsapp LIKE '0%' THEN '62' || substr(whatsapp, 2)
+    WHEN whatsapp LIKE '8%' THEN '62' || whatsapp
+    ELSE whatsapp END;
+DELETE FROM _seed_staff WHERE whatsapp = '';
 
-        DELETE FROM staff_areas WHERE staff_areas.staff_id = sid;
-        INSERT INTO staff_areas (staff_id, area_id)
-        SELECT sid, a.id FROM areas a WHERE lower(a.name) IN (SELECT lower(x) FROM unnest(r.areas) AS x);
-        GET DIAGNOSTICS linked = ROW_COUNT;
-        IF linked <> cardinality(r.areas) THEN
-            RAISE EXCEPTION 'unknown area for %: % (run deploy/seed/campus.sql first)', r.name, r.areas;
-        END IF;
-    END LOOP;
-END $$;
+INSERT INTO staff (id, name, whatsapp, is_active, created_at)
+SELECT lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89AB', 1 + abs(random() % 4), 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6))), x.name, x.whatsapp, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+FROM (SELECT DISTINCT name, whatsapp FROM _seed_staff) x
+WHERE NOT EXISTS (SELECT 1 FROM staff s WHERE lower(s.name) = lower(x.name));
 
-SELECT s.name, s.whatsapp, coalesce(string_agg(a.name, ', ' ORDER BY a.name), '-') AS areas
+UPDATE staff SET whatsapp = (SELECT x.whatsapp FROM _seed_staff x WHERE lower(x.name) = lower(staff.name) LIMIT 1)
+WHERE lower(name) IN (SELECT lower(name) FROM _seed_staff);
+
+DELETE FROM staff_areas
+WHERE staff_id IN (SELECT id FROM staff WHERE lower(name) IN (SELECT lower(name) FROM _seed_staff));
+
+INSERT OR IGNORE INTO staff_areas (staff_id, area_id)
+SELECT s.id, a.id
+FROM _seed_staff x
+JOIN staff s ON lower(s.name) = lower(x.name)
+JOIN areas a ON lower(a.name) = lower(x.area);
+
+-- Rows listed here name an area that does not exist; fix the spelling or run campus.sql first.
+SELECT x.name, x.area AS unknown_area FROM _seed_staff x
+WHERE NOT EXISTS (SELECT 1 FROM areas a WHERE lower(a.name) = lower(x.area));
+
+DROP TABLE _seed_staff;
+
+SELECT s.name, coalesce(group_concat(a.name, ', '), '-') AS areas
 FROM staff s LEFT JOIN staff_areas sa ON sa.staff_id = s.id LEFT JOIN areas a ON a.id = sa.area_id
 GROUP BY s.id ORDER BY s.name;

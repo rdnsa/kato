@@ -1,6 +1,6 @@
 # 2. Cloudflare Worker in front of a VPS behind a Tunnel
 
-Status: accepted
+Status: superseded by [ADR 7](0007-cloudflare-only.md)
 
 ## Context
 

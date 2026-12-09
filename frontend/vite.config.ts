@@ -10,8 +10,8 @@ export default defineConfig({
     tailwindcss(),
   ],
   server: {
-    // In production the Cloudflare Worker forwards /api; locally Vite does.
-    proxy: { "/api": { target: "http://127.0.0.1:8080" } },
+    // The API is the Worker itself; run `npx wrangler dev` (port 8787) next to Vite.
+    proxy: { "/api": { target: "http://127.0.0.1:8787" } },
   },
   test: {
     include: ["src/**/*.test.ts", "worker/**/*.test.ts"],

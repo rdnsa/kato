@@ -47,7 +47,7 @@ function Detail({ ticket }: { ticket: Schemas["TicketDetail"] }) {
   return (
     <>
       <div className="mt-2 flex flex-wrap items-center gap-3">
-        <h1 className="text-display font-bold tabular">{ticket.number}</h1>
+        <h1 className="text-display font-semibold tabular">{ticket.number}</h1>
         <StatusBadge status={ticket.status} />
       </div>
       <p className="mt-1 font-semibold">{toiletName(ticket.toilet)}</p>
@@ -71,7 +71,7 @@ function Detail({ ticket }: { ticket: Schemas["TicketDetail"] }) {
             {ticket.proof_photo_id ? (
               <Photo id={ticket.proof_photo_id} label="Foto bukti petugas" />
             ) : (
-              <div className="grid aspect-[4/3] place-items-center rounded-2xl border border-dashed border-line p-3 text-center text-xs text-muted">
+              <div className="grid aspect-[4/3] place-items-center rounded-xl border border-dashed border-line p-3 text-center text-xs text-muted">
                 Foto bukti belum ada
               </div>
             )}
@@ -88,7 +88,7 @@ function Detail({ ticket }: { ticket: Schemas["TicketDetail"] }) {
               </div>
             )}
             {ticket.task_suggestion && (
-              <div className="mt-4 rounded-2xl bg-surface px-4 py-3">
+              <div className="mt-4 rounded-lg bg-ink/[0.04] px-4 py-3">
                 <h3 className="text-xs font-semibold text-muted">Saran tindakan dari AI</h3>
                 <p className="mt-1 text-sm leading-relaxed">{ticket.task_suggestion}</p>
               </div>
@@ -111,7 +111,7 @@ function Detail({ ticket }: { ticket: Schemas["TicketDetail"] }) {
               {ticket.events.map((event, i) => (
                 <li key={`${event.at}-${i}`} className="relative flex gap-3 pb-5 last:pb-0">
                   {i < ticket.events.length - 1 && <span className="absolute top-3 left-[5px] h-full w-0.5 bg-line" aria-hidden />}
-                  <span className="mt-1.5 size-3 shrink-0 rounded-full border-2 border-ink bg-page" aria-hidden />
+                  <span className="mt-1.5 size-3 shrink-0 rounded-full border-2 border-primary bg-page" aria-hidden />
                   <div className="min-w-0">
                     <p className="text-sm font-semibold">{EVENT_KIND[event.kind] ?? event.kind}</p>
                     <p className="text-xs text-muted">
@@ -128,13 +128,13 @@ function Detail({ ticket }: { ticket: Schemas["TicketDetail"] }) {
         <div className="flex flex-col gap-6">
           {OPEN_STATUSES.includes(ticket.status) && ticket.status !== "validating" && <Reassign ticket={ticket} />}
           <section>
-            <h2 className="mb-3 text-heading font-bold">Penugasan</h2>
+            <h2 className="mb-3 text-heading font-semibold">Penugasan</h2>
             {ticket.assignments.length === 0 ? (
               <p className="text-sm text-muted">Belum pernah ditugaskan.</p>
             ) : (
               <ul className="flex flex-col gap-2">
                 {ticket.assignments.map((a) => (
-                  <li key={a.id} className="rounded-2xl bg-surface p-4">
+                  <li key={a.id} className="rounded-card border border-line bg-page p-4">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="font-semibold">{a.staff_name}</p>
@@ -175,7 +175,7 @@ function Row({ label, value }: { label: string; value: string }) {
 function Photo({ id, label }: { id: string; label: string }) {
   return (
     <figure>
-      <a href={photoUrl(id)} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-2xl bg-surface">
+      <a href={photoUrl(id)} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl bg-ink/[0.05]">
         <img src={photoUrl(id)} alt={label} width={1600} height={1200} loading="lazy" className="aspect-[4/3] w-full object-cover" />
       </a>
       <figcaption className="mt-1.5 text-xs text-muted">{label}</figcaption>
@@ -221,7 +221,7 @@ function Reassign({ ticket }: { ticket: Schemas["TicketDetail"] }) {
 
   return (
     <Panel>
-      <h2 className="text-heading font-bold">Tugaskan ulang</h2>
+      <h2 className="text-heading font-semibold">Tugaskan ulang</h2>
       <p className="mt-1 text-sm text-muted">Petugas terpilih langsung dapat pesan WhatsApp beserta tautan tugas.</p>
       <form
         className="mt-4 flex flex-col gap-3"

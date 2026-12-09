@@ -1,6 +1,6 @@
 # 1. Rust + Axum API with a layered workspace
 
-Status: accepted
+Status: superseded by [ADR 7](0007-cloudflare-only.md)
 
 ## Context
 

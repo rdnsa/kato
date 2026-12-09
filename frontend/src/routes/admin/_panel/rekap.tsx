@@ -126,7 +126,7 @@ function DailyChart({ rows }: { rows: Schemas["DailyRow"][] }) {
       <div className="flex h-36 items-end gap-[3px]" aria-hidden>
         {rows.map((r) => (
           <div key={r.date} className="flex h-full flex-1 items-end gap-px" title={`${formatDate(r.date)}: ${r.received} masuk, ${r.resolved} selesai`}>
-            <span className="flex-1 rounded-t-sm bg-ink" style={{ height: `${(r.received / max) * 100}%` }} />
+            <span className="flex-1 rounded-t-sm bg-primary" style={{ height: `${(r.received / max) * 100}%` }} />
             <span className="flex-1 rounded-t-sm bg-success" style={{ height: `${(r.resolved / max) * 100}%` }} />
           </div>
         ))}
@@ -137,7 +137,7 @@ function DailyChart({ rows }: { rows: Schemas["DailyRow"][] }) {
       </div>
       <figcaption className="mt-2 flex gap-4 text-xs">
         <span className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-ink" aria-hidden /> Masuk
+          <span className="size-2.5 rounded-sm bg-primary" aria-hidden /> Masuk
         </span>
         <span className="flex items-center gap-1.5">
           <span className="size-2.5 rounded-sm bg-success" aria-hidden /> Selesai

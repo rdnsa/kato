@@ -1,18 +1,17 @@
--- Areas and the 46 toilets of UPI Kampus Tasikmalaya (campus inventory, December 2026).
+-- Areas and the 46 toilets of UPI Kampus Tasikmalaya (campus inventory, December 2026), for Cloudflare D1.
 --
 -- Safe to re-run: existing areas and toilets are left untouched, so printed QR codes keep working.
 -- Toilets are labelled "WC 1", "WC 2" per floor and kind; rename them to their real position in
--- Manajemen > Toilet & QR. Run it from the repository checkout on the VPS:
---   docker compose -f /opt/kato/docker-compose.yml exec -T postgres psql -U kato -d kato -v ON_ERROR_STOP=1 < deploy/seed/campus.sql
+-- Manajemen > Toilet & QR. Run it after the migrations:
+--   npx wrangler d1 execute kato-upi --remote --file ../deploy/seed/campus.sql      (from frontend/)
 --
 -- Building letters match the placement letter used by the AI-complaint project:
 -- A Ki Hajar Dewantara (Isola), B Masjid At-Tarbiyah, C Dewi Sartika (Orange), G RA Kartini (Aula),
 -- H Mohamad Yamin (Lab), I Dr. Sutomo (IoT). Areas follow how staff are placed (deploy/seed/staff.example.sql).
+-- Ids are random v4 UUIDs; QR tokens are 192 random bits in hex.
 
-BEGIN;
-
-INSERT INTO areas (id, name)
-SELECT uuidv7(), name
+INSERT OR IGNORE INTO areas (id, name, created_at)
+SELECT lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89AB', 1 + abs(random() % 4), 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6))), column1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
 FROM (VALUES
     ('Gedung A – Isola Lt. 1'),
     ('Gedung A – Isola Lt. 2–4'),
@@ -22,10 +21,9 @@ FROM (VALUES
     ('Gedung G – Gedung Aula'),
     ('Gedung H – Gedung Lab'),
     ('Gedung I – Gedung IoT')
-) AS a(name)
-ON CONFLICT (lower(name)) DO NOTHING;
+);
 
-WITH spec(area, building, floor, kind, n) AS (VALUES
+WITH RECURSIVE spec(area, building, floor, kind, n) AS (VALUES
     ('Gedung B – Masjid At-Tarbiyah',    'Gedung B – Masjid At-Tarbiyah', 1, 'male', 1),
     ('Gedung B – Masjid At-Tarbiyah',    'Gedung B – Masjid At-Tarbiyah', 1, 'female', 1),
 
@@ -63,20 +61,19 @@ WITH spec(area, building, floor, kind, n) AS (VALUES
 
     ('Gedung H – Gedung Lab',            'Gedung H – Gedung Lab', 1, 'male', 1),
     ('Gedung H – Gedung Lab',            'Gedung H – Gedung Lab', 1, 'female', 1)
+),
+numbered(area, building, floor, kind, i, n) AS (
+    SELECT area, building, floor, kind, 1, n FROM spec
+    UNION ALL
+    SELECT area, building, floor, kind, i + 1, n FROM numbered WHERE i < n
 )
-INSERT INTO toilets (id, area_id, building, floor, kind, label, qr_token)
-SELECT uuidv7(), a.id, s.building, s.floor::smallint, s.kind, 'WC ' || i,
-       -- Same shape as the API's tokens (base64url, 43 chars); gen_random_uuid() draws from the CSPRNG.
-       rtrim(translate(encode(uuid_send(gen_random_uuid()) || uuid_send(gen_random_uuid()), 'base64'), '+/', '-_'), '=')
-FROM spec s
-JOIN areas a ON lower(a.name) = lower(s.area)
-CROSS JOIN LATERAL generate_series(1, s.n) AS i
-ON CONFLICT (lower(building), floor, kind, lower(label)) DO NOTHING;
-
-COMMIT;
+INSERT OR IGNORE INTO toilets (id, area_id, building, floor, kind, label, qr_token, is_active, created_at)
+SELECT lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-4' || substr(hex(randomblob(2)), 2) || '-' || substr('89AB', 1 + abs(random() % 4), 1) || substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6))), a.id, s.building, s.floor, s.kind, 'WC ' || s.i, lower(hex(randomblob(24))), 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+FROM numbered s
+JOIN areas a ON lower(a.name) = lower(s.area);
 
 SELECT building, kind, count(*) AS toilets
 FROM toilets
-WHERE building LIKE 'Gedung _ – %' AND is_active
-GROUP BY ROLLUP (building, kind)
-ORDER BY building NULLS LAST, kind NULLS LAST;
+WHERE building LIKE 'Gedung _ – %' AND is_active = 1
+GROUP BY building, kind
+ORDER BY building, kind;

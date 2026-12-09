@@ -4,13 +4,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:api": "wrangler dev --port 8787",
     "build": "tsc -b && vite build",
     "preview": "vite build && wrangler dev",
-    "deploy": "vite build && wrangler deploy",
+    "deploy": "npm run build && wrangler d1 migrations apply kato-upi --remote && wrangler deploy",
+    "db:migrate": "wrangler d1 migrations apply kato-upi --remote",
+    "db:migrate:local": "wrangler d1 migrations apply kato-upi --local",
     "typecheck": "tsc -b",
     "test": "vitest run",
-    "cf-types": "wrangler types worker/worker-configuration.d.ts",
-    "api:types": "npx -y openapi-typescript@7.13.0 ${KATO_OPENAPI_URL:-http://127.0.0.1:8080/api/openapi.json} -o src/api/schema.d.ts"
+    "cf-types": "wrangler types worker/worker-configuration.d.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.7",

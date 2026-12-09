@@ -11,50 +11,41 @@ flowchart LR
   end
 
   subgraph cf[Cloudflare]
-    W[Worker<br/>static app + /api proxy]
-    A[Access<br/>service token]
-    T[Tunnel]
+    W[Worker kato<br/>web app + /api + cron]
+    D1[(D1 kato-upi<br/>data, sessions, rate limits, job queue)]
+    R2[(R2 kato-upi-photos<br/>photos)]
   end
 
-  subgraph vps[VPS · docker compose]
-    API[kato-api<br/>Axum]
-    PG[(Postgres<br/>data + job queue)]
-    RD[(Redis<br/>cache · sessions · rate limit · pub/sub)]
-    WA[OpenWA<br/>WhatsApp Web]
-    CFD[cloudflared]
-    PH[(photos volume)]
-  end
-
+  WA[OpenWA gateway<br/>outside Cloudflare]
   G[Gemini API]
   RS[Resend]
 
   R & S & V -->|HTTPS| W
-  W -->|/api/* + X-Client-IP| A --> T --> CFD --> API
-  API --- PG
-  API --- RD
-  API --- PH
-  API <-->|REST + webhooks| WA
+  W --- D1
+  W --- R2
+  W -->|REST| WA
+  WA -->|signed webhook| W
   WA <-->|WhatsApp| S & V
-  API --> G
-  API --> RS
+  W --> G
+  W --> RS
 ```
 
-No VPS port is open to the internet. The Worker is the only way in: it serves the built app from its assets and forwards `/api/*` through Cloudflare Access (a service token the Worker adds as headers) and the Tunnel. It also passes the visitor IP as `X-Client-IP` for rate limiting, and it refuses `/api/v1/webhooks/*`, which only OpenWA calls from inside the compose network.
+One Worker does everything. Requests for the web app are answered from its static assets without running any code (`run_worker_first` covers only `/api/*`). API requests run the router in `frontend/worker/index.ts`. A cron trigger runs the same Worker once a minute for background work. [ADR 7](adr/0007-cloudflare-only.md) explains why there is no server.
 
-## Backend layers
+## Worker layout
 
-```mermaid
-flowchart TB
-  api[api<br/>Axum routes, OpenAPI, SSE, config] --> application
-  api --> infrastructure
-  infrastructure[infrastructure<br/>Postgres, Redis, OpenWA, Gemini, Resend, storage, crypto] --> application
-  application[application<br/>use cases, ports, job handlers] --> domain
-  domain[domain<br/>entities, state machine, validation]
-```
+| File | Holds |
+|---|---|
+| `worker/index.ts` | Routes, the error envelope, session cookie, security headers, the `scheduled` handler |
+| `worker/api/app.ts` | Use cases: report, AI validation, WhatsApp dispatch, task link, auth, dashboard, master data, recaps, the job runner |
+| `worker/api/domain.ts` | Ticket state machine, field validation, settings defaults, labels. No I/O |
+| `worker/api/db.ts` | D1 queries, the atomic ticket commit, job queue, sessions, rate limits, read models |
+| `worker/api/integrations.ts` | Gemini, OpenWA and Resend clients |
+| `worker/api/crypto.ts` | Task-link signatures, device fingerprints, PBKDF2 passwords |
+| `worker/api/jpeg.ts`, `xlsx.ts` | Upload check and metadata stripping; the recap workbook |
+| `migrations/` | D1 schema, applied with `npm run db:migrate` |
 
-`domain` and `application` have no I/O dependencies. Every external system sits behind a port trait in `application::ports`, implemented once in `infrastructure`. `api/src/main.rs` wires them together.
-
-The OpenAPI document is generated from the handlers with utoipa and served at `/api/openapi.json`. The web client types in `frontend/src/api/schema.d.ts` come from it.
+Response types come from `src/api/schema.d.ts`, the contract the web client is built on. It was generated from the former Rust API; edit it by hand when an endpoint changes.
 
 ## Ticket lifecycle
 
@@ -63,7 +54,7 @@ stateDiagram-v2
   [*] --> validating: report submitted
   validating --> rejected: AI says not a valid report
   validating --> duplicate: AI matches an open ticket for the same toilet
-  validating --> escalated: AI still unavailable after retries
+  validating --> escalated: AI still unavailable after retries, or no active PIC
   validating --> awaiting_acceptance: PIC picked by area, WhatsApp sent
   awaiting_acceptance --> in_progress: PIC votes "Saya Kerjakan"
   awaiting_acceptance --> escalated: deadline passed or PIC declined
@@ -74,40 +65,48 @@ stateDiagram-v2
   resolved --> [*]
 ```
 
-Every transition writes a `ticket_events` row (the "Riwayat" timeline) and publishes a Redis message, which the supervisor dashboard receives over Server-Sent Events.
+Every transition writes a `ticket_events` row, the Riwayat timeline on the ticket page. Triggers make that table append-only.
+
+A use case reads the ticket, applies the transition in `domain.ts` and hands `db.commit` everything that changed: the ticket, assignments, events, photos and new jobs. The commit is one D1 batch, so it lands completely or not at all. The update sets `version` to the value read plus one, and a trigger aborts the batch when another writer got there first. The use case then reloads and retries, up to three times.
 
 ## Background work
 
-Side effects never run inside the request. A use case inserts a row into `jobs` in the same transaction as the state change (transactional outbox). Workers claim due jobs with `FOR UPDATE SKIP LOCKED` and retry with backoff.
+Side effects never run inside the state change. The jobs a change needs are inserted in the same batch (transactional outbox), then run in two places:
+
+- right after a write request, `ctx.waitUntil` drains up to three due jobs, so a report is usually validated and the PIC messaged within seconds;
+- the cron trigger drains up to 20 jobs every minute. It also fires response deadlines and enqueues the monthly recap.
+
+A claimed job is leased for two minutes, so a job cut off mid-run is picked up again. Failures retry with backoff from 10 seconds up to 30 minutes, 8 attempts by default.
 
 | Job | Does |
 |---|---|
-| `ValidateTicket` | Gemini checks photo and text, suggests categories and the task, and matches duplicates against the toilet's open tickets |
-| `NotifyAssignment` | WhatsApp the PIC: task, link, and the "Saya Kerjakan" poll |
-| `ExpireAssignment` | Runs at the response deadline and escalates when nobody accepted |
-| `NotifyEscalation` | WhatsApp supervisors with a poll to pick another staff member |
-| `SendAcceptedMessage` | Confirms acceptance and sends the proof-upload link |
-| `SendMonthlyReport` | E-mails the monthly recap with the Excel file |
+| `validate_ticket` | Gemini checks photo and text, suggests categories and the task, and matches duplicates against the toilet's open tickets. On the last failed attempt the ticket escalates with reason `ai_unavailable` |
+| `notify_assignment` | WhatsApp the PIC: task, link, and the "Saya Kerjakan" poll. Schedules `expire_assignment` at the deadline |
+| `expire_assignment` | Escalates when nobody accepted before the deadline |
+| `notify_escalation` | WhatsApp supervisors with a poll to pick another staff member |
+| `send_accepted_message` | Confirms acceptance and sends the proof-upload link |
+| `send_monthly_report` | E-mails the monthly recap with the Excel file, 12 attempts |
 
-Because the queue lives in Postgres, a WhatsApp or Gemini outage delays work without losing it.
+A WhatsApp or Gemini outage delays work without losing it.
 
 ## Integrations
 
-- **Gemini:** keys from `GEMINI_API_KEYS` are tried in order. A key that hits a rate limit cools down and the next one is used.
-- **OpenWA:** one WhatsApp Web session (`OPENWA_SESSION`). Votes on polls come back as signed webhooks (`OPENWA_WEBHOOK_SECRET`). Supervisors link the phone by scanning the QR in Manajemen → Pengaturan.
-- **Resend:** the monthly recap e-mail.
+- **Gemini:** keys from `GEMINI_API_KEYS` are tried in order. A key that hits a rate limit cools down and the next one is used ([ADR 6](adr/0006-gemini-key-fallback.md)).
+- **OpenWA:** one WhatsApp Web session (`OPENWA_SESSION`) on a gateway the Worker reaches at `OPENWA_URL`. Poll votes come back to `/api/v1/webhooks/openwa`, accepted only with a valid `X-OpenWA-Signature` (`OPENWA_WEBHOOK_SECRET`). **Manajemen → Pengaturan → Hubungkan WhatsApp** registers the webhook and shows the QR to link the phone.
+- **Resend:** the monthly recap e-mail. Sends carry an idempotency key, so a retried job does not mail twice.
 
 ## Security
 
-- Supervisor passwords: Argon2id ([ADR 0005](adr/0005-argon2id-passwords.md)). Sessions are random tokens in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie, stored in Redis under a hash.
-- Staff task links are HMAC-signed with `APP_SECRET` and expire with the assignment. Rotating `APP_SECRET` invalidates them all.
+- Supervisor passwords: PBKDF2-SHA256, 100,000 iterations, per-user salt. Sessions are random tokens in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie; D1 stores only their SHA-256 and expires them after 30 idle minutes.
+- Staff task links are HMAC-signed with `APP_SECRET` and stop working when the assignment closes or moves. Changing `APP_SECRET` invalidates every link already sent.
 - Each toilet's QR holds a random token that can be rotated from Manajemen without reprinting the others.
-- Reporter device ids are stored hashed. Reports are rate limited per device and per IP.
+- Reporter device ids are stored as keyed hashes. Reports are rate limited per device (setting) and per IP (60 an hour); logins per e-mail (10) and per IP (30) every 15 minutes.
+- Uploaded photos lose their EXIF, XMP and comment segments before they are stored, even if a client skipped the canvas step.
 - Photos are served only to logged-in supervisors, or through the task link to the assigned staff.
 
 ## Frontend
 
 - File-based routes in `frontend/src/routes`. The admin pages sit under the pathless `admin/_panel` layout, which checks the session in `beforeLoad`.
-- Server state uses TanStack Query. SSE events invalidate the ticket, summary and recap queries.
+- Server state uses TanStack Query. While a dashboard tab is visible it refetches tickets, summary and recap every 20 seconds.
 - Reports are queued in IndexedDB when the phone is offline and sent once it is back online, with a `client_request_id` that makes the retry idempotent.
-- Photos come from the live camera (`getUserMedia`), with the system camera through `<input capture>` as fallback.
+- Photos come from the live camera (`getUserMedia`), with the system camera through `<input capture>` as fallback. Both paths re-encode through a canvas before upload.

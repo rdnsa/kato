@@ -55,7 +55,7 @@ function TaskPage() {
       <Screen>
         <AppHeader />
         <main className="flex flex-1 flex-col gap-4 pt-8">
-          <h1 className="text-title font-bold">{gone ? "Tautan tugas tidak berlaku" : "Tugas belum bisa dibuka"}</h1>
+          <h1 className="text-title font-semibold">{gone ? "Tautan tugas tidak berlaku" : "Tugas belum bisa dibuka"}</h1>
           <p className="text-muted">
             {gone
               ? "Tugas ini sudah dialihkan ke petugas lain atau sudah ditutup. Tidak ada yang perlu dikerjakan dari tautan ini."
@@ -75,7 +75,7 @@ function TaskPage() {
       <AppHeader />
       <main className="flex flex-1 flex-col pt-4">
         <p className="text-sm text-muted">Halo, {view.staff_name}</p>
-        <h1 className="mt-1 text-title font-bold">
+        <h1 className="mt-1 text-title font-semibold">
           Tugas <span className="tabular">{view.ticket_number}</span>
         </h1>
         <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -97,7 +97,7 @@ function TaskPage() {
           alt="Foto dari pelapor"
           width={1600}
           height={1200}
-          className="mt-4 aspect-[4/3] w-full rounded-card bg-surface object-cover"
+          className="mt-4 aspect-[4/3] w-full rounded-card bg-ink/[0.05] object-cover"
         />
 
         <section className="mt-5 flex flex-col gap-4">
@@ -113,7 +113,7 @@ function TaskPage() {
             </div>
           )}
           {view.task_suggestion && (
-            <div className="rounded-2xl bg-surface px-4 py-3">
+            <div className="rounded-lg bg-ink/[0.04] px-4 py-3">
               <h2 className="text-xs font-semibold text-muted">Yang perlu dikerjakan</h2>
               <p className="mt-1 leading-relaxed">{view.task_suggestion}</p>
             </div>
@@ -147,15 +147,15 @@ function TaskPage() {
 /** Figma "Petugas · Laporan sudah diterima". */
 function Finished({ ticket }: { ticket: string }) {
   return (
-    <div className="grid min-h-dvh place-items-center bg-ink px-5">
-      <div className="w-full max-w-sm overflow-hidden rounded-card bg-page text-center">
-        <div className="grid place-items-center bg-success/15 pt-8 pb-6">
-          <span className="anim-pop grid size-20 place-items-center rounded-full bg-success text-page">
+    <div className="grid min-h-dvh place-items-center bg-canvas px-5">
+      <div className="w-full max-w-sm overflow-hidden rounded-card border border-line bg-page text-center">
+        <div className="grid place-items-center bg-success/10 pt-8 pb-6">
+          <span className="anim-pop grid size-20 place-items-center rounded-full bg-success text-white">
             <Check className="size-10" strokeWidth={3} aria-hidden />
           </span>
         </div>
         <div className="px-6 pt-5 pb-6">
-          <h1 className="text-heading font-bold">Laporan terselesaikan</h1>
+          <h1 className="text-heading font-semibold">Laporan terselesaikan</h1>
           <p className="mt-2 text-sm text-muted">
             Tiket <span className="font-semibold text-ink tabular">{ticket}</span> selesai ditangani. Terima kasih atas
             kerja Anda!

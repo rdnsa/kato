@@ -29,7 +29,7 @@ export function Emblem({ className }: { className?: string }) {
 
 export function Wordmark({ to = "/" }: { to?: string }) {
   return (
-    <Link to={to} className="flex items-center gap-2 rounded-full font-display text-[19px] font-semibold tracking-tight">
+    <Link to={to} className="flex items-center gap-2 rounded-full font-display text-[17px] font-semibold tracking-[-0.01em]">
       <Emblem className="size-7" />
       Kato Report
     </Link>
@@ -39,7 +39,7 @@ export function Wordmark({ to = "/" }: { to?: string }) {
 /** App bar used on every light screen (KaTo component "App Header"). */
 export function AppHeader({ action, home = "/" }: { action?: ReactNode; home?: string }) {
   return (
-    <header className="safe-top flex items-center justify-between gap-3 pb-3">
+    <header className="safe-top flex items-center justify-between gap-3 pb-4">
       <Wordmark to={home} />
       {action}
     </header>

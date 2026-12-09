@@ -105,7 +105,7 @@ function Overview() {
                   <Link
                     to="/admin"
                     search={{ tab: "keluhan", status: s.status }}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-surface px-3.5 text-xs hover:bg-line"
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line-strong bg-page px-3.5 text-xs hover:bg-canvas"
                   >
                     <span className="font-bold tabular">{s.count}</span> {TICKET_STATUS[s.status].label.toLowerCase()}
                   </Link>
@@ -146,7 +146,7 @@ function Complaints() {
   return (
     <>
       <Panel className="mt-6" aria-label="Filter keluhan">
-        <h2 className="text-heading font-bold">Filter periode</h2>
+        <h2 className="text-heading font-semibold">Filter periode</h2>
         <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
           <Field label="Dari tanggal">
             {({ id }) => (
@@ -276,7 +276,7 @@ function StaffPerformance() {
         ) : (
           <ul className="grid gap-3 md:grid-cols-2">
             {recap.data.by_staff.map((s) => (
-              <li key={s.staff_id} className="rounded-card bg-surface p-4">
+              <li key={s.staff_id} className="rounded-card border border-line bg-page p-4">
                 <div className="flex items-baseline justify-between gap-3">
                   <p className="font-semibold">{s.name}</p>
                   <p className="text-xs text-muted">Respons rata-rata {formatMinutes(s.avg_response_minutes)}</p>
@@ -289,7 +289,7 @@ function StaffPerformance() {
                     ["Ditolak", s.declined],
                     ["Lewat", s.expired],
                   ].map(([label, value]) => (
-                    <div key={label} className="flex flex-col-reverse rounded-xl bg-page px-1 py-2">
+                    <div key={label} className="flex flex-col-reverse rounded-lg bg-canvas px-1 py-2">
                       <dt className="text-[11px] text-muted">{label}</dt>
                       <dd className={`text-lg font-bold tabular ${label === "Lewat" && Number(value) > 0 ? "text-danger" : ""}`}>{value}</dd>
                     </div>

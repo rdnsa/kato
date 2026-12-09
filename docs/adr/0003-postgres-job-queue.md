@@ -1,6 +1,6 @@
 # 3. Background jobs in Postgres (transactional outbox)
 
-Status: accepted
+Status: superseded by [ADR 7](0007-cloudflare-only.md)
 
 ## Context
 

@@ -55,27 +55,22 @@ export const recapQuery = (period: Schemas["RecapPeriod"], date: string) =>
   });
 
 /**
- * Live dashboard: the API pushes a `ticket` event on every status change and a
- * `resync` when this client fell behind. Either way the open views refetch;
- * the payload is only a hint, never the source of truth.
+ * Keeps the open dashboard views fresh: refetch every 20 seconds while the tab is visible, and
+ * right away when it becomes visible again.
+ * shortcut: polling, because Workers have no shared memory for push; move to a Durable Object with WebSockets if 20 s feels slow.
  */
 export function useTicketEvents() {
   const queryClient = useQueryClient();
   useEffect(() => {
-    const source = new EventSource("/api/v1/admin/events");
-    const refresh = (event: MessageEvent<string>) => {
-      void queryClient.invalidateQueries({ queryKey: ["tickets"] });
-      void queryClient.invalidateQueries({ queryKey: ["summary"] });
-      void queryClient.invalidateQueries({ queryKey: ["recap"] });
-      try {
-        const update = JSON.parse(event.data) as Schemas["TicketUpdate"];
-        void queryClient.invalidateQueries({ queryKey: ["ticket", update.ticket_id] });
-      } catch {
-        void queryClient.invalidateQueries({ queryKey: ["ticket"] });
-      }
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      for (const key of ["tickets", "ticket", "summary", "recap"]) void queryClient.invalidateQueries({ queryKey: [key] });
     };
-    source.addEventListener("ticket", refresh);
-    source.addEventListener("resync", refresh);
-    return () => source.close();
+    const timer = setInterval(refresh, 20_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
   }, [queryClient]);
 }

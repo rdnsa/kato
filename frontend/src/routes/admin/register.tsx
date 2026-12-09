@@ -74,7 +74,7 @@ function Register() {
         </Button>
         <p className="text-center text-sm text-muted">
           Sudah punya akun?{" "}
-          <Link to="/admin/login" className="font-semibold text-ink underline">
+          <Link to="/admin/login" className="font-medium text-primary underline-offset-4 hover:underline">
             Masuk
           </Link>
         </p>

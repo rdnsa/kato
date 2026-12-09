@@ -1,6 +1,6 @@
 # 5. Argon2id for supervisor passwords
 
-Status: accepted, supersedes the earlier PBKDF2 choice
+Status: superseded by [ADR 7](0007-cloudflare-only.md)
 
 ## Context
 

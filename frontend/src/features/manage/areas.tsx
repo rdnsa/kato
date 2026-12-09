@@ -27,7 +27,7 @@ export function AreasSection() {
   return (
     <>
       <Panel className="mt-6">
-        <h2 className="text-heading font-bold">Tambah area</h2>
+        <h2 className="text-heading font-semibold">Tambah area</h2>
         <p className="mt-1 text-sm text-muted">Contoh: Gedung Dewi Sartika sisi utara. Petugas dan toilet dikelompokkan per area.</p>
         <form
           className="mt-4 flex flex-col gap-3 md:flex-row md:items-end"
@@ -86,7 +86,7 @@ function AreaRow({ area, toilets, staff }: { area: Schemas["AreaDto"]; toilets: 
   });
 
   return (
-    <li className="rounded-2xl bg-surface p-4">
+    <li className="rounded-card border border-line bg-page p-4">
       {editing ? (
         <form
           className="flex flex-col gap-2"

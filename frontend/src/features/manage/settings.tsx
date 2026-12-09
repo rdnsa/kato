@@ -54,7 +54,7 @@ function WhatsAppPanel() {
     <Panel className="mt-6">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-heading font-bold">WhatsApp pengirim</h2>
+          <h2 className="text-heading font-semibold">WhatsApp pengirim</h2>
           <p className="mt-1 text-sm text-muted">Nomor ini mengirim tugas ke petugas dan eskalasi ke supervisor.</p>
         </div>
         {status && <Badge tone={status.tone}>{status.label}</Badge>}
@@ -70,10 +70,10 @@ function WhatsAppPanel() {
       {s?.status === "qr_ready" && s.qr && (
         <div className="mt-4 flex flex-col items-center gap-3 sm:flex-row sm:items-start">
           {s.qr.startsWith("data:") ? (
-            <img src={s.qr} alt="QR untuk menautkan WhatsApp" className="size-56 rounded-2xl border border-line" />
+            <img src={s.qr} alt="QR untuk menautkan WhatsApp" className="size-56 rounded-xl border border-line" />
           ) : (
             <div
-              className="size-56 rounded-2xl border border-line p-2 [&_svg]:size-full"
+              className="size-56 rounded-xl border border-line p-2 [&_svg]:size-full"
               role="img"
               aria-label="QR untuk menautkan WhatsApp"
               dangerouslySetInnerHTML={{ __html: qrSvg(s.qr) }}

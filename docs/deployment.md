@@ -1,113 +1,106 @@
 # Deployment
 
-Production is one small VPS running `deploy/docker-compose.yml`, reachable only through a Cloudflare Tunnel, plus a Cloudflare Worker that serves the web app on your domain. All Cloudflare parts fit in the free plan.
+Production is one Cloudflare Worker with a D1 database, an R2 bucket and a cron trigger. The free Workers plan covers it. Only the WhatsApp gateway lives outside Cloudflare.
 
-The examples use `kato.example.ac.id` for the app and `origin.kato.example.ac.id` for the API origin. Replace both with your own.
+Current production:
+
+| What | Value |
+|---|---|
+| Cloudflare account | rdnsa (`account_id` in `frontend/wrangler.jsonc`) |
+| Worker | `kato`, at https://kato.yvrtz.workers.dev |
+| D1 database | `kato-upi` |
+| R2 bucket | `kato-upi-photos` |
+| Cron | every minute |
+
+All commands below run from `frontend/`.
 
 ## What you need
 
-- A VPS with Ubuntu 24.04 and at least 2 GB RAM. An Oracle Cloud Always Free Ampere A1 (arm64) works, and so does any amd64 machine.
-- A domain whose DNS is on Cloudflare.
-- A [Resend](https://resend.com) account to send the monthly recap e-mail.
+- A Cloudflare account. `npx wrangler login` once on your machine.
 - One or more Gemini API keys from Google AI Studio.
-- A phone with a WhatsApp number used only for KATO. It sends tasks to staff and escalations to supervisors.
-- This repository on GitHub, so CI can publish the API image.
+- For WhatsApp: a phone with a number used only for KATO, and a machine that keeps the OpenWA gateway running (see step 6).
+- For the monthly e-mail: a [Resend](https://resend.com) account.
 
-## 1. Publish the API image
+## 1. Resources
 
-Push to `main`. CI builds `ghcr.io/<owner>/kato-api` for amd64 and arm64 and tags it `latest` and with the commit SHA. A `v1.2.3` tag also publishes `1.2.3`.
-
-If the GHCR package is private, log in on the VPS once: `docker login ghcr.io -u <github-user>` with a token that has `read:packages`.
-
-## 2. Cloudflare Tunnel
-
-1. Zero Trust → Networks → Tunnels → **Create a tunnel** → Cloudflared. Copy the token: it becomes `CLOUDFLARE_TUNNEL_TOKEN`.
-2. Add a public hostname: `origin.kato.example.ac.id`, service `HTTP`, URL `api:8080`.
-
-## 3. Cloudflare Access for the origin
-
-The origin hostname must accept only the Worker.
-
-1. Zero Trust → Access → Service credentials → **Service Tokens** → Create. Save the client ID and secret.
-2. Access → Applications → **Self-hosted**, domain `origin.kato.example.ac.id`. Add a policy with action **Service Auth** that includes that service token. Add no other policy.
-
-## 4. The VPS
+Skip this on the current account; the resources exist.
 
 ```sh
-git clone <this repository> kato && cd kato
-sudo deploy/bootstrap.sh
+npx wrangler d1 create kato-upi --location apac
+npx wrangler r2 bucket create kato-upi-photos --location apac
 ```
 
-The first run installs Docker, creates `/opt/kato/.env` with generated internal secrets, and lists what is still missing. Fill these in `/opt/kato/.env`:
+Put the printed `database_id` and your `account_id` in `wrangler.jsonc`. The free plan allows 10 D1 databases per account; `npx wrangler d1 list` shows what is taking the slots.
 
-| Variable | Value |
-|---|---|
-| `PUBLIC_BASE_URL` | `https://kato.example.ac.id` (the Worker domain, used in WhatsApp links and QR codes) |
-| `KATO_API_IMAGE` | `ghcr.io/<owner>/kato-api:<version>` |
-| `GEMINI_API_KEYS` | Comma-separated keys in fallback order |
-| `RESEND_API_KEY`, `MAIL_FROM` | See step 6 |
-| `SUPERVISOR_SIGNUP_CODE` | A one-off code for creating the first supervisor accounts |
-| `CLOUDFLARE_TUNNEL_TOKEN` | From step 2 |
-
-Run `sudo deploy/bootstrap.sh` again. It pulls the images and starts everything. Check with `docker compose -f /opt/kato/docker-compose.yml ps`. The tunnel should show as Healthy in Zero Trust.
-
-`APP_SECRET` signs every staff task link. Changing it later invalidates links already sent.
-
-## 5. The Worker
-
-In `frontend/wrangler.jsonc`:
-
-- set `vars.API_ORIGIN` to `https://origin.kato.example.ac.id`;
-- add your app domain: `"routes": [{ "pattern": "kato.example.ac.id", "custom_domain": true }]`.
-
-Then, from `frontend/`:
+## 2. Secrets
 
 ```sh
-npx wrangler login
-npx wrangler secret put CF_ACCESS_CLIENT_ID      # from step 3
-npx wrangler secret put CF_ACCESS_CLIENT_SECRET  # from step 3
+openssl rand -base64 48 | npx wrangler secret put APP_SECRET
+npx wrangler secret put GEMINI_API_KEYS          # comma-separated, in fallback order
+npx wrangler secret put SUPERVISOR_SIGNUP_CODE   # a one-off code for the first supervisor accounts
+```
+
+`APP_SECRET` signs every staff task link. Changing it later invalidates links already sent. The WhatsApp and Resend secrets come in steps 6 and 7.
+
+Plain settings (`PUBLIC_BASE_URL`, `GEMINI_MODEL`, `OPENWA_SESSION`) are `vars` in `wrangler.jsonc`. `PUBLIC_BASE_URL` goes into WhatsApp links and QR codes, so it must be the address people open.
+
+## 3. Deploy
+
+```sh
 npm run deploy
 ```
 
-Later releases deploy from CI on `v*` tags when the repository has `CLOUDFLARE_API_TOKEN` (Workers edit permission) and `CLOUDFLARE_ACCOUNT_ID` secrets.
+This builds the web app, applies new D1 migrations and uploads the Worker. Check that `https://kato.yvrtz.workers.dev/api/ready` returns `ready`.
 
-Check: `https://kato.example.ac.id/api/ready` returns `ready`.
+Later releases can deploy from CI on `v*` tags when the repository has `CLOUDFLARE_API_TOKEN` (Workers, D1 and R2 edit permissions) and `CLOUDFLARE_ACCOUNT_ID` secrets.
 
-## 6. Resend
+## 4. Campus data
 
-1. Resend → Domains → add `kato.example.ac.id` (or a subdomain) and create the DNS records it shows in Cloudflare.
-2. Create an API key with sending access and put it in `RESEND_API_KEY`.
-3. Set `MAIL_FROM`, for example `KATO <laporan@kato.example.ac.id>`, on the verified domain.
-4. `docker compose up -d` in `/opt/kato` to apply.
+```sh
+npx wrangler d1 execute kato-upi --remote --file ../deploy/seed/campus.sql
+cp ../deploy/seed/staff.example.sql ../deploy/seed/staff.sql   # fill in the WhatsApp numbers
+npx wrangler d1 execute kato-upi --remote --file ../deploy/seed/staff.sql
+```
 
-## 7. First supervisor and WhatsApp
+`campus.sql` creates the 8 areas and 46 toilets, `staff.sql` the 10 cleaning staff and their areas (several may share one number while testing). Both are safe to re-run. `staff.sql` is git-ignored because it holds phone numbers. Later changes go through **Manajemen** in the app.
 
-1. Open `https://kato.example.ac.id/admin/register` and create the supervisor accounts with the signup code. Then empty `SUPERVISOR_SIGNUP_CODE` and run `docker compose up -d` to close registration.
-2. Log in → **Manajemen → Pengaturan → Hubungkan WhatsApp**. On the KATO phone open WhatsApp → Linked devices → Link a device, and scan the QR on screen. The status turns to *Terhubung*.
-3. Load the campus data from the repository checkout:
+## 5. First supervisor
 
-   ```sh
-   compose="docker compose -f /opt/kato/docker-compose.yml"
-   $compose exec -T postgres psql -U kato -d kato -v ON_ERROR_STOP=1 < deploy/seed/campus.sql
-   cp deploy/seed/staff.example.sql deploy/seed/staff.sql   # fill in the WhatsApp numbers
-   $compose exec -T postgres psql -U kato -d kato -v ON_ERROR_STOP=1 < deploy/seed/staff.sql
-   ```
+1. Open `/admin/register` and create the supervisor accounts with the signup code.
+2. Close registration: `npx wrangler secret delete SUPERVISOR_SIGNUP_CODE`. The register page then refuses new accounts.
+3. In **Manajemen → Toilet & QR**, rename the `WC 1`/`WC 2` labels to where each toilet actually is if that helps staff, then **Cetak semua** prints one A5 sticker per toilet.
 
-   `campus.sql` creates the 8 areas and 46 toilets, `staff.sql` the 10 cleaning staff and their areas (several may share one number while testing). Both are safe to re-run. `staff.sql` is git-ignored because it holds phone numbers. Later changes go through **Manajemen** in the app.
-4. In **Toilet & QR**, rename the `WC 1`/`WC 2` labels to where each toilet actually is if that helps staff, then **Cetak semua** prints one A5 sticker per toilet.
+## 6. WhatsApp
 
-Keep the KATO phone charged and online now and then. WhatsApp drops linked devices when the phone stays offline for about two weeks, and while WhatsApp is disconnected, new tasks wait in the queue instead of reaching staff.
+OpenWA keeps a WhatsApp Web session open, which a Worker cannot do. Run the gateway on any machine that stays on (a campus PC, a mini PC, a cheap container host) and make it reachable over HTTPS, for example with a Cloudflare Tunnel. Then:
+
+```sh
+npx wrangler secret put OPENWA_URL              # https://wa.example.ac.id
+npx wrangler secret put OPENWA_API_KEY          # the gateway's API key
+openssl rand -hex 24 | npx wrangler secret put OPENWA_WEBHOOK_SECRET
+```
+
+Log in → **Manajemen → Pengaturan → Hubungkan WhatsApp**. That registers the webhook on the gateway and shows a QR. On the KATO phone open WhatsApp → Linked devices → Link a device and scan it. The status turns to *Terhubung*.
+
+Keep the KATO phone charged and online now and then. WhatsApp drops linked devices when the phone stays offline for about two weeks. While WhatsApp is disconnected, new tasks wait in the queue instead of reaching staff, and after 8 failed attempts (about 20 minutes) a task stops retrying; reassign it from the dashboard.
+
+## 7. Monthly e-mail
+
+1. Resend → Domains → add a domain you control and create the DNS records it shows.
+2. `npx wrangler secret put RESEND_API_KEY` with a key that can send.
+3. `npx wrangler secret put MAIL_FROM`, for example `KATO <laporan@kato.example.ac.id>`, on the verified domain.
+
+The recap for the previous month goes to every supervisor on the day and hour set in **Pengaturan** (WIB).
+
+## 8. Own domain (optional)
+
+Add `"routes": [{ "pattern": "kato.example.ac.id", "custom_domain": true }]` to `wrangler.jsonc` (the domain's DNS must be on Cloudflare), set `PUBLIC_BASE_URL` to `https://kato.example.ac.id` and deploy again. QR stickers printed earlier point at the old address, so print them again after the switch.
 
 ## Operations
 
-- **Update:** in `/opt/kato`, set the new `KATO_API_IMAGE` tag, then `docker compose pull && docker compose up -d`. Migrations run at startup.
-- **Logs:** `docker compose logs -f api` (JSON lines).
-- **Health:** `/api/health` checks the process; `/api/ready` also checks Postgres and Redis.
-- **Backups:** the `postgres` and `photos` volumes hold everything worth keeping. A nightly cron is enough:
-
-  ```sh
-  docker compose -f /opt/kato/docker-compose.yml exec -T postgres pg_dump -U kato kato | gzip > /var/backups/kato-$(date +%F).sql.gz
-  ```
-
-  Copy the photos with `docker run --rm -v kato_photos:/data -v /var/backups:/out alpine tar czf /out/kato-photos-$(date +%F).tgz -C /data .` and keep both off the VPS.
-- **Gemini keys:** add or reorder keys in `GEMINI_API_KEYS` and restart the api. A key that is rate limited is skipped until it cools down.
+- **Logs:** `npx wrangler tail`, or Workers → kato → Logs in the dashboard.
+- **Health:** `/api/health` answers without touching anything; `/api/ready` also queries D1.
+- **Jobs:** `npx wrangler d1 execute kato-upi --remote --command "SELECT id, kind, attempts, last_error FROM jobs WHERE completed_at IS NULL"` lists pending and failing work.
+- **Backups:** D1 Time Travel restores the database to any minute of the last 7 days on the free plan (`npx wrangler d1 time-travel restore kato-upi --timestamp=<ISO time>`). For a copy off Cloudflare, `npx wrangler d1 export kato-upi --remote --output kato-$(date +%F).sql`. Photos stay in R2.
+- **Gemini keys:** `npx wrangler secret put GEMINI_API_KEYS` with the new list. A key that is rate limited is skipped until it cools down.
+- **Limits:** the free plan gives each request 10 ms of CPU. If logins start failing with error 1102, upgrade the account to Workers Paid (US$5 a month).

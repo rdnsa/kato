@@ -1,6 +1,6 @@
 # 4. OpenWA for WhatsApp
 
-Status: accepted
+Status: accepted. Since [ADR 7](0007-cloudflare-only.md) the gateway runs outside Cloudflare and the Worker calls it over HTTPS.
 
 ## Context
 

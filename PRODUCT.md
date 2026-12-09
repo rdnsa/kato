@@ -37,7 +37,7 @@ One QR per toilet means the location is never typed or guessed. Every step (repo
 ## Brand Commitments
 
 - Name in UI: "Kato Report", with the UPI emblem (`frontend/public/logo-upi.svg`, taken from the AI-complaint project).
-- Approved design: Figma file KATO-PROYEK (frames "Home Page FIX", "Pelapor Page FIX 2", "Login/Create Account Manajemen Page FIX", "Dashboard — …", "Rekap — …", "Manajemen — …", "Petugas take photo …", component section "KaTo - Compnent"). Colour and type tokens come from its "KaTo" library.
+- Approved design: Figma file KATO-PROYEK (frames "Home Page FIX", "Pelapor Page FIX 2", "Login/Create Account Manajemen Page FIX", "Dashboard — …", "Rekap — …", "Manajemen — …", "Petugas take photo …", component section "KaTo - Compnent"). Screen flows come from these frames; colour, type, shape and motion follow DESIGN.md (adopted 2026-12-09, replacing the "KaTo" library tokens).
 - Footer line used across screens: "Kepedulian kecilmu, kenyamanan untuk semua."
 
 ## Evidence on Hand

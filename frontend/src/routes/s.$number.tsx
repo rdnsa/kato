@@ -27,7 +27,7 @@ function ReportStatus() {
       <AppHeader />
       <main className="flex flex-1 flex-col pt-4">
         <p className="text-sm text-muted">Nomor laporan</p>
-        <h1 className="text-display font-bold tabular">{number}</h1>
+        <h1 className="text-display font-semibold tabular">{number}</h1>
 
         {status.isPending && <Skeleton className="mt-6 h-72" />}
         {status.isError && (
@@ -101,9 +101,9 @@ function StatusBody({ ticket }: { ticket: Schemas["PublicTicketStatus"] }) {
 function Step({ done, label, at, note, last }: { done: boolean; label: string; at?: string | null; note?: string; last?: boolean }) {
   return (
     <li className="relative flex gap-4 pb-6 last:pb-0">
-      {!last && <span className={`absolute top-7 left-[13px] h-[calc(100%-28px)] w-0.5 ${done ? "bg-ink" : "bg-line"}`} aria-hidden />}
+      {!last && <span className={`absolute top-7 left-[13px] h-[calc(100%-28px)] w-0.5 ${done ? "bg-primary" : "bg-line-strong"}`} aria-hidden />}
       <span
-        className={`grid size-7 shrink-0 place-items-center rounded-full border-2 ${done ? "border-ink bg-ink text-page" : "border-line bg-page"}`}
+        className={`grid size-7 shrink-0 place-items-center rounded-full border-2 ${done ? "border-primary bg-primary text-white" : "border-line-strong bg-page"}`}
         aria-hidden
       >
         {done && <Check className="size-4" strokeWidth={3} />}

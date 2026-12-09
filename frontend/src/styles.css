@@ -1,35 +1,43 @@
 @import "tailwindcss";
 
-/* Tokens mirror the "KaTo" Figma library (collection "Color", text styles Label/*). */
+/* Tokens follow DESIGN.md: warm paper canvas, white cards, one blue for the primary action. */
 @theme {
-  --font-sans: "SF Pro Text", "SF Pro", -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif;
-  --font-display: "SF Pro Display", "SF Pro", -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Source Serif 4", "Source Serif Pro", ui-serif, Georgia, serif;
 
+  --color-canvas: #f6f5f4;
   --color-page: #ffffff;
-  --color-surface: #f4f4f6;
-  --color-ink: #0b0b0c;
-  --color-ink-pressed: #3a3a3d;
-  --color-muted: #6b6b73;
-  --color-line: #e7e7ec;
-  --color-info: #0a66d9;
-  --color-success: #248a3d;
-  --color-warning: #c93400;
-  --color-warning-tint: #f09711;
-  --color-danger: #d70015;
+  --color-surface: #f1f0ee;
+  --color-ink: #111111;
+  --color-ink-pressed: #3b3a38;
+  --color-muted: #615d59;
+  --color-line: rgb(0 0 0 / 0.08);
+  --color-line-strong: rgb(0 0 0 / 0.16);
+  --color-primary: #0075de;
+  --color-primary-pressed: #005bab;
+  --color-primary-tint: #e6f3fe;
+  --color-info: #0075de;
+  --color-success: #1d7a3e;
+  --color-warning: #9a5b00;
+  --color-warning-tint: #ffb110;
+  --color-danger: #d1260f;
+  --color-midnight: #02093a;
 
-  --radius-card: 24px;
-  --radius-area: 26px;
+  --radius-card: 12px;
+  --radius-area: 8px;
 
   --text-display: 2.5rem;
   --text-display--line-height: 1.08;
-  --text-display--letter-spacing: -0.02em;
+  --text-display--letter-spacing: -0.035em;
   --text-title: 1.75rem;
   --text-title--line-height: 1.15;
-  --text-title--letter-spacing: -0.015em;
-  --text-heading: 1.25rem;
-  --text-heading--line-height: 1.25;
-  --text-label-lg: 1.0625rem;
-  --text-label-lg--line-height: 1.25rem;
+  --text-title--letter-spacing: -0.025em;
+  --text-heading: 1.375rem;
+  --text-heading--line-height: 1.27;
+  --text-heading--letter-spacing: -0.011em;
+  --text-label-lg: 1rem;
+  --text-label-lg--line-height: 1.5rem;
 
   --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -41,22 +49,23 @@
   }
 
   html {
-    background: var(--color-page);
+    background: var(--color-canvas);
   }
 
   body {
-    @apply bg-page font-sans text-sm text-ink antialiased;
+    @apply bg-canvas font-sans text-sm text-ink antialiased;
+    font-feature-settings: "lnum";
     caret-color: var(--color-ink);
     text-rendering: optimizeLegibility;
   }
 
   ::selection {
-    background: color-mix(in srgb, var(--color-info) 22%, transparent);
+    background: var(--color-primary-tint);
     color: var(--color-ink);
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-ink);
+    outline: 2px solid var(--color-primary);
     outline-offset: 2px;
   }
 
@@ -80,7 +89,7 @@
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: var(--color-line) transparent;
+    scrollbar-color: var(--color-line-strong) transparent;
   }
 
   @media (prefers-reduced-motion: reduce) {

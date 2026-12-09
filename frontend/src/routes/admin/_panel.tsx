@@ -50,7 +50,7 @@ function Panel() {
         ]}
       />
       <Outlet />
-      <p className="safe-bottom pt-12 text-center text-xs text-muted">Kepedulian kecilmu, kenyamanan untuk semua.</p>
+      <p className="safe-bottom pt-16 text-center text-xs text-muted">Kepedulian kecilmu, kenyamanan untuk semua.</p>
     </div>
   );
 }

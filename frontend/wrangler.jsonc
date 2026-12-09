@@ -1,6 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "kato",
+  // rdnsa Cloudflare account.
+  "account_id": "2b672ad4e8f27a584bd22e9ec749e326",
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-01",
   "assets": {
@@ -10,10 +12,23 @@
     // Only API calls wake the Worker; everything else is served straight from the asset cache.
     "run_worker_first": ["/api/*"]
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "kato-upi",
+      "database_id": "444910e8-cbc8-4731-8636-1ba37ca56c51",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "kato-upi-photos" }],
+  // Drains the job queue (deadlines, retries) and schedules the monthly recap e-mail.
+  "triggers": { "crons": ["* * * * *"] },
   "vars": {
-    // Cloudflare Tunnel hostname of the VPS API, protected by a Cloudflare Access service token.
-    "API_ORIGIN": "https://origin.kato.example.com"
+    "PUBLIC_BASE_URL": "https://kato.yvrtz.workers.dev",
+    "GEMINI_MODEL": "gemini-3.5-flash",
+    "OPENWA_SESSION": "kato"
   },
-  // Set with `wrangler secret put`: CF_ACCESS_CLIENT_ID, CF_ACCESS_CLIENT_SECRET.
+  // Secrets (`wrangler secret put`): APP_SECRET, GEMINI_API_KEYS, SUPERVISOR_SIGNUP_CODE,
+  // OPENWA_URL, OPENWA_API_KEY, OPENWA_WEBHOOK_SECRET, RESEND_API_KEY, MAIL_FROM.
   "observability": { "enabled": true }
 }

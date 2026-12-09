@@ -22,7 +22,7 @@ export function StaffSection() {
   return (
     <>
       <Panel className="mt-6">
-        <h2 className="text-heading font-bold">Tambah petugas</h2>
+        <h2 className="text-heading font-semibold">Tambah petugas</h2>
         <p className="mt-1 text-sm text-muted">Tugas dikirim lewat WhatsApp ke nomor ini, jadi pastikan nomornya aktif.</p>
         <StaffForm
           key={formKey}
@@ -90,7 +90,7 @@ function StaffRow({ staff, areas, areaName }: { staff: Staff; areas: Schemas["Ar
 
   if (editing) {
     return (
-      <li className="rounded-2xl border border-line p-4 md:col-span-2">
+      <li className="rounded-xl border border-line p-4 md:col-span-2">
         <p className="text-sm font-semibold">Ubah {staff.name}</p>
         <StaffForm
           initial={staff}
@@ -108,7 +108,7 @@ function StaffRow({ staff, areas, areaName }: { staff: Staff; areas: Schemas["Ar
   }
 
   return (
-    <li className={`flex flex-col gap-3 rounded-2xl bg-surface p-4 ${staff.is_active ? "" : "opacity-70"}`}>
+    <li className={`flex flex-col gap-3 rounded-card border border-line bg-page p-4 ${staff.is_active ? "" : "opacity-70"}`}>
       <div className="flex items-start gap-3">
         <Avatar name={staff.name} />
         <div className="min-w-0 flex-1">
