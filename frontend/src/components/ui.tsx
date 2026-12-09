@@ -202,28 +202,34 @@ export function Badge({ tone = "neutral", children, className }: { tone?: Tone; 
   );
 }
 
-/* Tabs: quiet track, the current item lifts to a white tile. */
+/* Section tabs: floating pills that stay under the thumb while the page scrolls. */
 
 const TAB_ITEM =
   "flex min-h-9 flex-1 items-center justify-center rounded-md px-3 text-sm font-medium whitespace-nowrap text-ink/55 transition-colors duration-200 hover:text-ink";
 const TAB_ACTIVE = "bg-page !text-ink shadow-[0_1px_2px_rgb(0_0_0/0.08)] ring-1 ring-line";
 
+const PILL =
+  "flex h-9 shrink-0 items-center rounded-full border border-line bg-page px-4 text-sm font-medium whitespace-nowrap text-ink/70 shadow-[0_0.7px_1.5px_rgb(0_0_0/0.015),0_3px_9px_rgb(0_0_0/0.05)] transition-colors duration-200 hover:text-ink";
+const PILL_ACTIVE = "!border-ink !bg-ink !text-white";
+
 export function TabLinks({ items, label }: { items: { to: LinkProps["to"]; search?: LinkProps["search"]; params?: LinkProps["params"]; label: string; exact?: boolean }[]; label: string }) {
   return (
-    <nav aria-label={label} className="flex gap-1 rounded-lg bg-ink/[0.05] p-1">
-      {items.map((item) => (
-        <Link
-          key={item.label}
-          to={item.to}
-          search={item.search}
-          params={item.params}
-          className={TAB_ITEM}
-          activeOptions={{ exact: item.exact ?? false, includeSearch: Boolean(item.search) }}
-          activeProps={{ className: TAB_ACTIVE, "aria-current": "page" }}
-        >
-          {item.label}
-        </Link>
-      ))}
+    <nav aria-label={label} className="sticky top-0 z-20 -mx-5 mt-3 bg-canvas/85 px-5 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 backdrop-blur-md">
+      <div className="-mx-5 flex gap-2 overflow-x-auto px-5 py-1 [scrollbar-width:none]">
+        {items.map((item) => (
+          <Link
+            key={item.label}
+            to={item.to}
+            search={item.search}
+            params={item.params}
+            className={PILL}
+            activeOptions={{ exact: item.exact ?? false, includeSearch: Boolean(item.search) }}
+            activeProps={{ className: PILL_ACTIVE, "aria-current": "page" }}
+          >
+            {item.label}
+          </Link>
+        ))}
+      </div>
     </nav>
   );
 }

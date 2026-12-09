@@ -19,17 +19,16 @@ function Manage() {
   const { tab = "petugas" } = Route.useSearch();
   return (
     <>
-      <PageHeader title="Manajemen">
-        <TabLinks
-          label="Bagian manajemen"
-          items={[
-            { to: "/admin/manajemen", search: {}, label: "Petugas", exact: true },
-            { to: "/admin/manajemen", search: { tab: "toilet" }, label: "Toilet & QR", exact: true },
-            { to: "/admin/manajemen", search: { tab: "area" }, label: "Area", exact: true },
-            { to: "/admin/manajemen", search: { tab: "pengaturan" }, label: "Pengaturan", exact: true },
-          ]}
-        />
-      </PageHeader>
+      <PageHeader title="Manajemen" />
+      <TabLinks
+        label="Bagian manajemen"
+        items={[
+          { to: "/admin/manajemen", search: {}, label: "Petugas", exact: true },
+          { to: "/admin/manajemen", search: { tab: "toilet" }, label: "Toilet & QR", exact: true },
+          { to: "/admin/manajemen", search: { tab: "area" }, label: "Area", exact: true },
+          { to: "/admin/manajemen", search: { tab: "pengaturan" }, label: "Pengaturan", exact: true },
+        ]}
+      />
       {tab === "petugas" && <StaffSection />}
       {tab === "toilet" && <ToiletsSection />}
       {tab === "area" && <AreasSection />}

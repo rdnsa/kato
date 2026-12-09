@@ -1,6 +1,7 @@
-import { Camera as CameraIcon, ChevronLeft, CircleCheck, LoaderCircle } from "lucide-react";
+import { Camera as CameraIcon, ChevronLeft, CircleCheck, LoaderCircle, Zap, ZapOff } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { hasTorch, openCamera, setTorch } from "../lib/camera";
 
 /** The server stores photos as sent, so the browser does the resizing. */
 const MAX_EDGE = 1600;
@@ -41,6 +42,7 @@ export function CameraCapture({ onConfirm, onClose, confirmLabel = "Kirim foto" 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [flash, setFlash] = useState(false);
+  const [torch, setTorchState] = useState<boolean | null>(null);
 
   const stop = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -51,15 +53,13 @@ export function CameraCapture({ onConfirm, onClose, confirmLabel = "Kirim foto" 
     setStage("starting");
     if (!navigator.mediaDevices?.getUserMedia) return setStage("fallback");
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1440 } },
-        audio: false,
-      });
+      const stream = await openCamera({ width: { ideal: 1920 }, height: { ideal: 1440 } });
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         await videoRef.current.play().catch(() => {});
       }
+      setTorchState(hasTorch(stream) ? false : null);
       setStage("live");
     } catch {
       setStage("fallback");
@@ -84,7 +84,10 @@ export function CameraCapture({ onConfirm, onClose, confirmLabel = "Kirim foto" 
     return () => window.removeEventListener("keydown", onKey);
   }, [busy, onClose]);
 
+  const toggleTorch = async (on: boolean) => setTorchState(await setTorch(streamRef.current, on));
+
   const keep = (blob: Blob) => {
+    if (torch) void toggleTorch(false);
     setPhoto({ blob, url: URL.createObjectURL(blob) });
     setError(null);
     setStage("review");
@@ -141,6 +144,8 @@ export function CameraCapture({ onConfirm, onClose, confirmLabel = "Kirim foto" 
       >
         <ChevronLeft className="size-6" />
       </button>
+
+      {stage === "live" && torch !== null && <TorchButton on={torch} onToggle={() => void toggleTorch(!torch)} />}
 
       {flash && (
         <div role="status" className="anim-toast absolute inset-x-4 top-[max(4.5rem,calc(env(safe-area-inset-top)+3.5rem))] mx-auto flex max-w-sm items-center gap-2.5 rounded-full bg-success/90 px-4 py-3 text-sm font-medium backdrop-blur">
@@ -239,5 +244,22 @@ export function CameraCapture({ onConfirm, onClose, confirmLabel = "Kirim foto" 
       />
     </div>,
     document.body,
+  );
+}
+
+/** Top-right light toggle, shown only when the camera reports a torch. */
+export function TorchButton({ on, onToggle }: { on: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-pressed={on}
+      aria-label={on ? "Matikan lampu kilat" : "Nyalakan lampu kilat"}
+      className={`absolute top-[max(1rem,env(safe-area-inset-top))] right-4 z-10 grid size-11 place-items-center rounded-full shadow-[0_4px_12px_rgb(0_0_0/0.2)] transition-colors duration-200 ${
+        on ? "bg-warning-tint text-ink" : "bg-page text-ink"
+      }`}
+    >
+      {on ? <Zap className="size-5" fill="currentColor" aria-hidden /> : <ZapOff className="size-5" aria-hidden />}
+    </button>
   );
 }

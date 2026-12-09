@@ -41,16 +41,15 @@ function Dashboard() {
   const { tab = "ringkasan" } = Route.useSearch();
   return (
     <>
-      <PageHeader title="Dashboard">
-        <TabLinks
-          label="Bagian dashboard"
-          items={[
-            { to: "/admin", search: {}, label: "Ringkasan", exact: true },
-            { to: "/admin", search: { tab: "keluhan" }, label: "Keluhan", exact: true },
-            { to: "/admin", search: { tab: "petugas" }, label: "Kinerja petugas", exact: true },
-          ]}
-        />
-      </PageHeader>
+      <PageHeader title="Dashboard" />
+      <TabLinks
+        label="Bagian dashboard"
+        items={[
+          { to: "/admin", search: {}, label: "Ringkasan", exact: true },
+          { to: "/admin", search: { tab: "keluhan" }, label: "Keluhan", exact: true },
+          { to: "/admin", search: { tab: "petugas" }, label: "Kinerja petugas", exact: true },
+        ]}
+      />
       {tab === "ringkasan" && <Overview />}
       {tab === "keluhan" && <Complaints />}
       {tab === "petugas" && <StaffPerformance />}

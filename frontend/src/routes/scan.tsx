@@ -1,48 +1,74 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { ChevronLeft, CircleCheck, ScanLine } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { TorchButton } from "../components/camera";
+import { hasTorch, openCamera, setTorch } from "../lib/camera";
 import { tokenFromScan } from "../lib/qr";
 
 export const Route = createFileRoute("/scan")({
   component: Scan,
 });
 
-/** Chromium ships BarcodeDetector; Safari does not, so iOS falls back to the system camera. */
+/** Chromium on Android and macOS ships BarcodeDetector; elsewhere (iOS, Safari, Firefox, Windows) jsQR reads the frames. */
 interface Detector {
   detect(source: HTMLVideoElement): Promise<{ rawValue: string }[]>;
 }
 declare const BarcodeDetector: { new (options: { formats: string[] }): Detector } | undefined;
 
+async function makeDetector(): Promise<(video: HTMLVideoElement) => Promise<string[]>> {
+  if (typeof BarcodeDetector !== "undefined") {
+    const native = new BarcodeDetector({ formats: ["qr_code"] });
+    return async (video) => (await native.detect(video).catch(() => [])).map((c) => c.rawValue);
+  }
+  const { default: jsQR } = await import("jsqr");
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  return async (video) => {
+    if (!video.videoWidth) return [];
+    // Decoding a full 1080p frame on the main thread stutters on older phones; 640px is plenty for a sticker.
+    const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const code = jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, { inversionAttempts: "dontInvert" });
+    return code ? [code.data] : [];
+  };
+}
+
 type State = "starting" | "scanning" | "found" | "unsupported" | "denied" | "foreign";
 
-/** Figma "Sqan QR Pelapor FIX": live camera with a QR frame; a hit opens the report form. */
+/** Live camera with a QR frame; a hit opens the report form. */
 function Scan() {
   const navigate = useNavigate();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [state, setState] = useState<State>("starting");
+  const streamRef = useRef<MediaStream | null>(null);
+  const [torch, setTorchState] = useState<boolean | null>(null);
 
   useEffect(() => {
-    if (typeof BarcodeDetector === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+    if (!navigator.mediaDevices?.getUserMedia) {
       setState("unsupported");
       return;
     }
-    const detector = new BarcodeDetector({ formats: ["qr_code"] });
     let stream: MediaStream | undefined;
     let timer: ReturnType<typeof setInterval> | undefined;
     let stopped = false;
 
     void (async () => {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+        const [detect, opened] = await Promise.all([makeDetector(), openCamera()]);
+        stream = opened;
         if (stopped) return stream.getTracks().forEach((t) => t.stop());
+        streamRef.current = stream;
         const video = videoRef.current!;
         video.srcObject = stream;
         await video.play().catch(() => {});
+        setTorchState(hasTorch(stream) ? false : null);
         setState("scanning");
         timer = setInterval(async () => {
-          const codes = await detector.detect(video).catch(() => []);
+          const codes = await detect(video);
           for (const code of codes) {
-            const token = tokenFromScan(code.rawValue);
+            const token = tokenFromScan(code);
             if (!token) {
               setState("foreign");
               continue;
@@ -79,6 +105,10 @@ function Scan() {
       >
         <ChevronLeft className="size-6" />
       </button>
+
+      {live && torch !== null && (
+        <TorchButton on={torch} onToggle={() => void setTorch(streamRef.current, !torch).then(setTorchState)} />
+      )}
 
       {live && (
         <div className="absolute inset-0 grid place-items-center" aria-hidden>
