@@ -1,5 +1,14 @@
 node_modules/
+target/
+dist/
+.wrangler/
 .env
 .env.*
 !.env.example
 .DS_Store
+
+# Local photo uploads (PHOTO_DIR in development)
+backend/data/
+
+# Staff seed with real phone numbers (copy of deploy/seed/staff.example.sql)
+deploy/seed/staff.sql

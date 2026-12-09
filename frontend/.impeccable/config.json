@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "src/routes/scan.tsx"
+        ],
+        "createdAt": "2026-12-09T12:53:28.277Z",
+        "reason": "agent triage: L86 draws the four L-shaped QR viewfinder corner brackets on the camera overlay, not an accent border on a card"
+      }
+    ]
+  }
+}

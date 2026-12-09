@@ -1,0 +1,57 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+
+- **Pelapor (reporter):** students, lecturers and staff at UPI Kampus Tasikmalaya who find a dirty or broken toilet. They scan the QR sticker inside the toilet with their own phone, often standing in the toilet, one-handed, sometimes on weak signal. No account, no app install.
+- **Petugas (cleaning staff):** 11 people (six outsourced, five PHL). They receive tasks on WhatsApp, open a link, accept, and send a proof photo taken on the spot. They never log in.
+- **Supervisor kebersihan (management):** monitors tickets, reassigns escalations, manages staff, toilets and QR codes, and exports recaps. Mostly on a phone, sometimes on a desktop.
+
+## Product Purpose
+
+KATO turns a toilet complaint into a tracked ticket in one pass: photo and description in, AI validation, assignment to the staff member responsible for that area over WhatsApp, a proof photo out. Success means problems are fixed between routine cleaning rounds and the supervisor can see, per toilet and per staff member, what happened and how fast.
+
+## Positioning
+
+One QR per toilet means the location is never typed or guessed. Every step (report, validation, assignment, acceptance, proof) lands in one append-only audit trail, so recaps come from evidence instead of paper checklists.
+
+## Operating Context
+
+- Reporting flow: scan QR, describe, photograph, send, follow the ticket status page.
+- Staff flow: WhatsApp message with a signed task link and a poll to accept or decline; proof photo must come from the camera and must differ from the report photo.
+- Supervisor flow: live ticket list, escalation handling (no PIC, response timeout, declined, AI unavailable), monthly report e-mailed as Excel.
+- Campus buildings: Ki Hajar Dewantara (Lt. 2–4), Dewi Sartika (Lt. 1–5), RA. Kartini, Mohamad Yamin, Dr. Sutomo; zones Utara/Selatan; toilets for Laki-laki, Perempuan, Disabilitas.
+
+## Capabilities and Constraints
+
+- Rust/Axum API on a VPS (Postgres, Redis, OpenWA) behind a Cloudflare Tunnel; React frontend on Cloudflare Workers static assets.
+- Gemini validates the photo and description; categories and a task suggestion come from it.
+- UI copy is Indonesian; source code is English.
+- Routine cleaning checklists ("Tugas per area") are out of scope for this system.
+
+## Brand Commitments
+
+- Name in UI: "Kato Report", with the UPI emblem (`frontend/public/logo-upi.svg`, taken from the AI-complaint project).
+- Approved design: Figma file KATO-PROYEK (frames "Home Page FIX", "Pelapor Page FIX 2", "Login/Create Account Manajemen Page FIX", "Dashboard — …", "Rekap — …", "Manajemen — …", "Petugas take photo …", component section "KaTo - Compnent"). Colour and type tokens come from its "KaTo" library.
+- Footer line used across screens: "Kepedulian kecilmu, kenyamanan untuk semua."
+
+## Evidence on Hand
+
+- Proposal PDF (Kelompok 5) with business rules BR-01…BR-25.
+- Figma screens listed above. No testimonials, usage numbers or press exist; none may be invented.
+
+## Product Principles
+
+1. The reporter finishes in under a minute without an account.
+2. Every state change is visible to the person who caused it and recorded for the supervisor.
+3. Staff act from WhatsApp; the web page is a single task, not an app to learn.
+4. Evidence over claims: photos, timestamps and the audit trail are the product.
+
+## Accessibility & Inclusion
+
+Disabilitas toilets are first-class locations. Large touch targets (≥44px) for one-handed use; status never conveyed by colour alone.
