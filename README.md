@@ -1,0 +1,3 @@
+# kato
+
+Project placeholder.
