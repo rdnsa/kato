@@ -134,11 +134,14 @@ const proses = () => `
 ${p("Ada tiga alur yang berjalan sendiri-sendiri: pengguna menemukan masalah tetapi tidak melapor, petugas membersihkan sesuai jadwal dan mengisi checklist, dan manajemen mengecek secara acak. Tidak ada alur yang menghubungkan temuan pengguna dengan petugas.")}
 ${fig(bpmn["as-is"].svg, "BPMN as-is. Disusun dari model dan uraian proses di proposal bab 4.1 dan 4.2.", true)}
 <h3>2.2 Proses dengan KATO (to-be)</h3>
-${p("Proses to-be dibagi menjadi tiga diagram agar terbaca. Kotak biru dikerjakan otomatis oleh sistem. Amplop menandai sambungan dari diagram pertama ke diagram kedua.")}
+${p("Diagram pertama memuat seluruh proses to-be, dari laporan sampai rekap bulanan. Kotak biru dikerjakan otomatis oleh sistem.")}
+${fig(bpmn["to-be-lengkap"].svg, "BPMN to-be keseluruhan. Rekap bulanan dan pekerjaan di dashboard punya titik mulai sendiri karena tidak bergantung pada satu laporan.", true)}
+<h3>2.3 Proses to-be per bagian</h3>
+${p("Tiga diagram berikut memuat proses yang sama dalam bagian yang lebih kecil. Amplop menandai sambungan dari to-be 1 ke to-be 2.")}
 ${fig(bpmn["to-be-1-pelaporan"].svg, "BPMN to-be 1: dari pelapor sampai tugas siap dikirim.", true)}
 ${fig(bpmn["to-be-2-penanganan"].svg, "BPMN to-be 2: penugasan, eskalasi, dan penyelesaian. Penugasan ulang memulai batas 10 menit yang baru.", true)}
 ${fig(bpmn["to-be-3-supervisor"].svg, "BPMN to-be 3: rekap otomatis dan pekerjaan supervisor di dashboard.", true)}
-<h3>2.3 Perbedaan as-is dan to-be</h3>
+<h3>2.4 Perbedaan as-is dan to-be</h3>
 ${table(["Aspek", "As-is", "To-be"], [
   ["Pelaporan", "Pengguna tidak tahu harus melapor ke siapa", "Formulir lewat QR dengan foto dan keluhan"],
   ["Validasi", "Tidak ada laporan yang diperiksa", "AI memeriksa kesesuaian dan duplikasi"],
