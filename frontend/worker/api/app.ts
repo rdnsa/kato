@@ -1,5 +1,5 @@
 /**
- * KATO use cases, split by actor: reporter, AI validation, WhatsApp dispatch, staff task link,
+ * KATO use cases, split by actor: reporter, AI validation, Telegram dispatch, staff task link,
  * supervisor auth, dashboard and master data, recaps. Port of the former Rust application layer.
  */
 import type { components } from "../../src/api/schema";
@@ -11,8 +11,11 @@ import {
   randomToken,
   sha256Hex,
   signTaskLink,
+  signTelegramLink,
+  type TelegramOwner,
   verifyPassword,
   verifyTaskLink,
+  verifyTelegramLink,
 } from "./crypto";
 import {
   type Db,
@@ -23,7 +26,7 @@ import {
   type Supervisor,
   type TicketCommit,
   type Toilet,
-  type WaPrompt,
+  type Prompt,
   newCommit,
 } from "./db";
 import {
@@ -51,7 +54,7 @@ import {
   validateToilet,
 } from "./domain";
 import type { Env } from "./env";
-import { analyzeReport, OpenWa, type PollVote, sendEmail } from "./integrations";
+import { analyzeReport, sendEmail, Telegram, type TelegramUpdate } from "./integrations";
 import { checkJpeg } from "./jpeg";
 import { type Cell, workbook } from "./xlsx";
 
@@ -72,8 +75,8 @@ const MAX_PAGE_SIZE = 100;
 
 export const ACCEPT_OPTION = "✅ Saya Kerjakan";
 export const DECLINE_OPTION = "❌ Tidak Bisa";
-/** WhatsApp polls accept 2 to 12 options of at most 100 characters. */
-const MAX_POLL_OPTIONS = 12;
+/** Keeps the button list on one phone screen; the dashboard offers everyone. */
+const MAX_REASSIGN_OPTIONS = 12;
 
 /** Replaces `{name}` placeholders; unknown ones stay so typos remain visible. */
 export const render = (template: string, values: Record<string, string>) =>
@@ -81,7 +84,7 @@ export const render = (template: string, values: Record<string, string>) =>
 
 const issuesLabel = (categories: IssueCategory[]) => (categories.length ? categories.map((c) => ISSUE_CATEGORIES[c]).join(", ") : "-");
 
-/** Poll option text for a staff member, disambiguated by phone suffix when names repeat. */
+/** Button text for a staff member, disambiguated by phone suffix when names repeat. */
 export const staffOption = (name: string, phone: string, unique: boolean) =>
   [...(unique ? name : `${name} (…${phone.slice(-4)})`)].slice(0, 100).join("");
 
@@ -204,8 +207,6 @@ function monthlyEmailHtml(title: string, recap: S["Recap"], dashboardUrl: string
   );
 }
 
-const profile = (s: Supervisor): S["SupervisorProfile"] => ({ id: s.id, name: s.name, email: s.email, whatsapp: s.whatsapp });
-const staffView = (s: Staff): S["StaffView"] => ({ id: s.id, name: s.name, whatsapp: s.whatsapp, area_ids: s.area_ids, is_active: s.is_active });
 const receipt = (t: Ticket): S["ReportReceipt"] => ({ ticket_number: t.number, status: t.status });
 
 export interface SubmitReport {
@@ -245,8 +246,28 @@ export class App {
     return `${this.env.PUBLIC_BASE_URL.replace(/\/$/, "")}${path}`;
   }
 
-  private get whatsapp() {
-    return new OpenWa(this.env);
+  private get telegram() {
+    return new Telegram(this.env);
+  }
+
+  /** Sends to a connected chat; null when the person blocked the bot, which also disconnects them. */
+  private async message(chatId: string, text: string, buttons?: string[]) {
+    const id = await this.telegram.send(chatId, text, buttons);
+    if (id === null) await this.db.forgetChat(chatId);
+    return id;
+  }
+
+  private async telegramFields(owner: TelegramOwner, p: Staff | Supervisor) {
+    const payload = await signTelegramLink(this.env.APP_SECRET, owner, p.id);
+    return { telegram_connected: p.telegram_chat_id !== null, telegram_link: `https://t.me/${this.env.TELEGRAM_BOT_USERNAME}?start=${payload}` };
+  }
+
+  private async profile(s: Supervisor): Promise<S["SupervisorProfile"]> {
+    return { id: s.id, name: s.name, email: s.email, whatsapp: s.whatsapp, ...(await this.telegramFields("supervisors", s)) };
+  }
+
+  private async staffView(s: Staff): Promise<S["StaffView"]> {
+    return { id: s.id, name: s.name, whatsapp: s.whatsapp, area_ids: s.area_ids, is_active: s.is_active, ...(await this.telegramFields("staff", s)) };
   }
 
   settings() {
@@ -431,11 +452,11 @@ export class App {
     console.log(`report ${ticket.number} validated: ${ticket.status}`);
   }
 
-  /** BR-15: the least-loaded active PIC of the toilet's area, or escalation when there is none. */
+  /** BR-15: the least-loaded reachable PIC of the toilet's area, or escalation when there is none. */
   private async routeToPic(commit: TicketCommit, toilet: Toilet) {
     const ticket = commit.ticket;
     const now = this.now();
-    const staff = await this.db.activeStaffForArea(toilet.area_id);
+    const staff = await this.db.reachableStaffForArea(toilet.area_id);
     if (!staff.length) {
       commit.events.push(tickets.escalate(ticket, "no_active_pic", now));
       commit.jobs.push({ job: { kind: "notify_escalation", ticket_id: ticket.id }, run_at: now });
@@ -452,7 +473,7 @@ export class App {
     commit.jobs.push({ job: { kind: "notify_assignment", assignment_id: assignment.id }, run_at: now });
   }
 
-  // WhatsApp dispatch (FR-06..FR-09) -----------------------------------------------------
+  // Telegram dispatch (FR-06..FR-09) -----------------------------------------------------
 
   /** The ticket and assignment, or null when the assignment is no longer the current one. */
   private async loadCurrentAssignment(assignmentId: string): Promise<[Ticket, Assignment] | null> {
@@ -466,7 +487,7 @@ export class App {
     return this.link(`/t/${await signTaskLink(this.env.APP_SECRET, assignmentId)}`);
   }
 
-  private async notifyAssignment(assignmentId: string) {
+  private async notifyAssignment(assignmentId: string, isLastAttempt: boolean) {
     const loaded = await this.loadCurrentAssignment(assignmentId);
     if (!loaded || loaded[1].status !== "pending") return;
     const [ticket, assignment] = loaded;
@@ -479,14 +500,25 @@ export class App {
       link: await this.taskLink(assignment.id),
       minutes: String(settings.response_timeout_minutes),
     });
-    const wa = this.whatsapp;
-    await wa.sendText(staff.whatsapp, text, `assign-${assignmentId}-text`);
-    const pollId = await wa.sendPoll(staff.whatsapp, `Konfirmasi tugas ${ticket.number}`, [ACCEPT_OPTION, DECLINE_OPTION], `assign-${assignmentId}-poll`);
+    let messageId: number | null = null;
+    try {
+      if (staff.telegram_chat_id) messageId = await this.message(staff.telegram_chat_id, text, [ACCEPT_OPTION, DECLINE_OPTION]);
+    } catch (e) {
+      if (!isLastAttempt) throw e;
+      console.warn(`task ${ticket.number} could not be delivered, escalating: ${String(e)}`);
+    }
+    if (!staff.telegram_chat_id || messageId === null) {
+      const commit = newCommit(ticket);
+      commit.events.push(tickets.undeliverable(ticket, assignment, this.now()));
+      commit.assignments.push(assignment);
+      commit.jobs.push({ job: { kind: "notify_escalation", ticket_id: ticket.id }, run_at: this.now() });
+      return this.db.commit(commit);
+    }
     await this.db.insertPrompt({
-      message_id: pollId,
+      message_id: `${staff.telegram_chat_id}:${messageId}`,
       ticket_id: ticket.id,
       assignment_id: assignment.id,
-      recipient: staff.whatsapp,
+      recipient: staff.telegram_chat_id,
       options: [
         { label: ACCEPT_OPTION, action: { type: "accept" } },
         { label: DECLINE_OPTION, action: { type: "decline" } },
@@ -520,9 +552,9 @@ export class App {
   private async notifyEscalation(ticketId: string) {
     const ticket = await this.db.ticket(ticketId);
     if (ticket?.status !== "escalated") return;
-    const supervisors = await this.db.supervisors();
+    const supervisors = (await this.db.supervisors()).filter((s) => s.telegram_chat_id);
     if (!supervisors.length) {
-      console.warn(`escalation of ${ticket.number} has no supervisor to notify`);
+      console.warn(`escalation of ${ticket.number} has no supervisor on Telegram to notify`);
       return;
     }
     const [toilet, settings] = await Promise.all([this.findToilet(ticket.toilet_id), this.settings()]);
@@ -535,27 +567,32 @@ export class App {
       issues: issuesLabel(ticket.issue_categories),
       reason: ticket.escalation_reason ? ESCALATION_LABELS[ticket.escalation_reason] : "-",
       staff: previous?.name ?? "-",
-      staff_phone: previous ? `(wa.me/${previous.whatsapp})` : "",
-      link: this.link(`/admin/tickets/${ticket.id}`),
+      staff_phone: previous ? `(+${previous.whatsapp})` : "",
+      link: this.link(`/admin/tiket/${ticket.id}`),
     });
     const labels = candidates.map((o) => o.label);
-    const wa = this.whatsapp;
-    for (const supervisor of supervisors) {
-      // The version pins idempotency keys to this escalation, so a later one sends again.
-      const key = `esc-${ticket.id}-v${ticket.version}-${supervisor.id}`;
-      await wa.sendText(supervisor.whatsapp, text, `${key}-text`);
-      if (labels.length < 2) continue;
-      const pollId = await wa.sendPoll(supervisor.whatsapp, `Teruskan tugas ${ticket.number} ke:`, labels, `${key}-poll`);
-      await this.db.insertPrompt({
-        message_id: pollId,
-        ticket_id: ticket.id,
-        assignment_id: null,
-        recipient: supervisor.whatsapp,
-        options: candidates,
-        answered_at: null,
-        created_at: this.now(),
-      });
+    let delivered = 0;
+    let failure: unknown;
+    for (const { telegram_chat_id: chatId } of supervisors) {
+      try {
+        const messageId = await this.message(chatId!, text, labels);
+        if (messageId === null) continue;
+        delivered++;
+        await this.db.insertPrompt({
+          message_id: `${chatId}:${messageId}`,
+          ticket_id: ticket.id,
+          assignment_id: null,
+          recipient: chatId!,
+          options: candidates,
+          answered_at: null,
+          created_at: this.now(),
+        });
+      } catch (e) {
+        failure = e;
+      }
     }
+    // Telegram has no idempotency key: retry only when nobody got it, so one bad chat does not spam the others.
+    if (!delivered && failure) throw failure;
     console.log(`supervisors notified of escalation ${ticket.number}`);
   }
 
@@ -570,10 +607,10 @@ export class App {
       task: ticket.task_suggestion ?? "-",
       link: await this.taskLink(assignment.id),
     });
-    await this.whatsapp.sendText(staff.whatsapp, text, `accepted-${assignmentId}`);
+    if (staff.telegram_chat_id) await this.message(staff.telegram_chat_id, text);
   }
 
-  /** "Saya Kerjakan" from the WhatsApp poll or the task page. */
+  /** "Saya Kerjakan" from the Telegram button or the task page. */
   acceptAssignment(assignmentId: string) {
     return this.retrying(async () => {
       const loaded = await this.loadCurrentAssignment(assignmentId);
@@ -606,6 +643,7 @@ export class App {
   async reassignTicket(ticketId: string, staffId: string, by: string) {
     const staff = await this.findStaff(staffId);
     if (!staff.is_active) throw invalid("staff_id", "petugas tidak aktif");
+    if (!staff.telegram_chat_id) throw invalid("staff_id", "petugas belum terhubung ke Telegram");
     await this.retrying(async () => {
       const ticket = await this.findTicket(ticketId);
       const current = ticket.current_assignment_id ? await this.db.assignment(ticket.current_assignment_id) : null;
@@ -619,52 +657,78 @@ export class App {
     });
   }
 
-  /** Applies a vote from the WhatsApp webhook. Unknown polls and stray votes are ignored. */
-  async handlePollVote(vote: PollVote) {
-    const prompt = await this.db.prompt(vote.poll_message_id);
-    const choice = vote.selected[0];
-    if (!prompt || choice === undefined) return;
-    if (vote.voter.endsWith("@c.us") && vote.voter.slice(0, -5) !== prompt.recipient) {
-      console.warn(`ignoring vote on ${prompt.message_id} from a non-recipient`);
-      return;
+  /** `/start <payload>` from someone's personal link connects their chat. */
+  async connectTelegram(chatId: string, payload: string) {
+    const link = await verifyTelegramLink(this.env.APP_SECRET, payload);
+    const person = link && (await this.db.linkTelegram(link.owner, link.id, chatId));
+    let text: string;
+    if (!person) text = "Ini bot Kato Report. Untuk menerima pesan, buka link Telegram pribadi Anda dari supervisor.";
+    else if (person.telegram_chat_id !== chatId) text = `Link ${person.name} sudah terhubung ke akun Telegram lain. Minta supervisor memutuskannya dulu.`;
+    else if (link!.owner === "staff") text = `Halo ${person.name}, Telegram Anda sudah terhubung. Tugas kebersihan akan dikirim ke chat ini.`;
+    else text = `Halo ${person.name}, Telegram Anda sudah terhubung. Tiket yang perlu keputusan supervisor akan dikirim ke chat ini.`;
+    await this.message(chatId, text);
+  }
+
+  /** Applies a button tap. The prompt is looked up by chat, so only its recipient can answer it. */
+  async handleTap(tap: Extract<TelegramUpdate, { type: "tap" }>) {
+    const prompt = await this.db.prompt(`${tap.chatId}:${tap.messageId}`);
+    const option = prompt?.options[tap.option];
+    if (!prompt || !option) return this.telegram.answerTap(tap.callbackId, "Tombol ini sudah tidak berlaku.");
+    if (!(await this.db.markPromptAnswered(prompt.message_id, this.now()))) {
+      return this.telegram.answerTap(tap.callbackId, "Pesan ini sudah dijawab.");
     }
-    const option = prompt.options.find((o) => o.label === choice);
-    if (!option || !(await this.db.markPromptAnswered(prompt.message_id, this.now()))) return;
+    let reply: string;
     try {
-      const action = option.action;
-      if (action.type === "reassign") {
-        const supervisor = await this.db.supervisorByPhone(prompt.recipient);
-        if (supervisor) await this.reassignTicket(prompt.ticket_id, action.staff_id, supervisor.id);
-      } else if (prompt.assignment_id) {
-        await (action.type === "accept" ? this.acceptAssignment(prompt.assignment_id) : this.declineAssignment(prompt.assignment_id));
-      }
+      reply = await this.applyTap(prompt, option);
     } catch (e) {
-      if (isFailure(e, "rule")) return this.explainStaleVote(prompt, e.failure.kind === "rule" ? e.failure.rule : "assignment_not_current");
-      if (isFailure(e, "gone")) return this.explainStaleVote(prompt, "assignment_not_current");
-      throw e;
+      if (isFailure(e, "rule") || isFailure(e, "gone")) {
+        reply = await this.staleReply(prompt, e);
+      } else {
+        await this.db.reopenPrompt(prompt.message_id);
+        if (!(e instanceof AppError) || e.failure.kind !== "validation") throw e;
+        return this.telegram.answerTap(tap.callbackId, `Tidak bisa diteruskan: ${e.failure.message}.`);
+      }
     }
+    await this.telegram.answerTap(tap.callbackId, reply);
+    await this.telegram.removeButtons(tap.chatId, tap.messageId);
   }
 
-  private async explainStaleVote(prompt: WaPrompt, rule: string) {
-    const ticket = await this.db.ticket(prompt.ticket_id);
-    if (!ticket) return;
-    const text =
-      rule === "deadline_passed"
-        ? `Batas waktu konfirmasi tiket ${ticket.number} sudah lewat. Tugas diteruskan ke supervisor.`
-        : `Tiket ${ticket.number} sudah ditangani atau diteruskan. Status terkini: ${STATUS_LABELS[ticket.status]}.`;
-    await this.whatsapp.sendText(prompt.recipient, text, `stale-${prompt.message_id}`);
+  private async applyTap(prompt: Prompt, option: PromptOption) {
+    const action = option.action;
+    if (action.type === "reassign") {
+      const supervisor = await this.db.supervisorByChat(prompt.recipient);
+      if (!supervisor) return "Telegram ini tidak lagi terhubung ke akun supervisor.";
+      const ticket = await this.findTicket(prompt.ticket_id);
+      // Another supervisor, or the dashboard, may have handed it on already.
+      if (ticket.status !== "escalated") throw ruleError("invalid_transition");
+      await this.reassignTicket(ticket.id, action.staff_id, supervisor.id);
+      return `Tugas diteruskan ke ${option.label}.`;
+    }
+    if (action.type === "accept") {
+      await this.acceptAssignment(prompt.assignment_id!);
+      return "Tugas Anda terima. Link foto bukti dikirim ke chat ini.";
+    }
+    await this.declineAssignment(prompt.assignment_id!);
+    return "Baik, tugas diteruskan ke supervisor.";
   }
 
-  /** The previous PIC first, then area staff, then everyone else active; capped to the poll limit. */
+  private async staleReply(prompt: Prompt, e: AppError) {
+    const ticket = await this.findTicket(prompt.ticket_id);
+    return e.failure.kind === "rule" && e.failure.rule === "deadline_passed"
+      ? `Batas waktu konfirmasi tiket ${ticket.number} sudah lewat. Tugas diteruskan ke supervisor.`
+      : `Tiket ${ticket.number} sudah ditangani atau diteruskan. Status terkini: ${STATUS_LABELS[ticket.status]}.`;
+  }
+
+  /** The previous PIC first, then area staff, then everyone else who can be reached. */
   private async reassignmentCandidates(areaId: string, previous: Staff | null): Promise<PromptOption[]> {
     const rank = (s: Staff) => [previous?.id === s.id ? 0 : 1, s.area_ids.includes(areaId) ? 0 : 1] as const;
     const staff = (await this.db.staffList())
-      .filter((s) => s.is_active)
+      .filter((s) => s.is_active && s.telegram_chat_id)
       .sort((a, b) => {
         const [ra, rb] = [rank(a), rank(b)];
         return ra[0] - rb[0] || ra[1] - rb[1] || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
       })
-      .slice(0, MAX_POLL_OPTIONS);
+      .slice(0, MAX_REASSIGN_OPTIONS);
     return staff.map((s) => ({
       label: staffOption(s.name, s.whatsapp, staff.filter((o) => o.name === s.name).length === 1),
       action: { type: "reassign", staff_id: s.id },
@@ -757,11 +821,12 @@ export class App {
       name: requiredText("name", input.name, 80),
       email,
       whatsapp: parsePhone(input.whatsapp),
+      telegram_chat_id: null,
       password_hash: await hashPassword(String(input.password)),
       created_at: this.now(),
     };
     await this.db.insertSupervisor(supervisor);
-    return profile(supervisor);
+    return this.profile(supervisor);
   }
 
   async login(emailInput: unknown, password: unknown, clientIp: string | null) {
@@ -780,7 +845,7 @@ export class App {
     if (!supervisor || !matches) throw mismatch();
     const token = randomToken();
     await this.db.createSession(await sha256Hex(token), supervisor.id, new Date(this.clock() + SESSION_IDLE_MS).toISOString());
-    return { token, profile: profile(supervisor) };
+    return { token, profile: await this.profile(supervisor) };
   }
 
   /** Resolves a session cookie and slides its idle timeout. */
@@ -788,7 +853,7 @@ export class App {
     const id = await this.db.touchSession(await sha256Hex(token), this.now(), new Date(this.clock() + SESSION_IDLE_MS).toISOString());
     const supervisor = id && (await this.db.supervisor(id));
     if (!supervisor) throw new AppError({ kind: "unauthorized" });
-    return profile(supervisor);
+    return this.profile(supervisor);
   }
 
   async logout(token: string) {
@@ -873,7 +938,7 @@ export class App {
   }
 
   async listStaff() {
-    return (await this.db.staffList()).map(staffView);
+    return Promise.all((await this.db.staffList()).map((s) => this.staffView(s)));
   }
 
   private async staffFields(input: Partial<S["StaffRequest"]>) {
@@ -884,16 +949,16 @@ export class App {
   }
 
   async createStaff(input: Partial<S["StaffRequest"]>) {
-    const staff: Staff = { id: crypto.randomUUID(), ...(await this.staffFields(input)), created_at: this.now() };
+    const staff: Staff = { id: crypto.randomUUID(), ...(await this.staffFields(input)), telegram_chat_id: null, created_at: this.now() };
     await this.db.saveStaff(staff, true);
-    return staffView(staff);
+    return this.staffView(staff);
   }
 
   async updateStaff(id: string, input: Partial<S["StaffRequest"]>) {
     const fields = await this.staffFields(input);
     const staff = { ...(await this.findStaff(id)), ...fields };
     await this.db.saveStaff(staff, false);
-    return staffView(staff);
+    return this.staffView(staff);
   }
 
   async updateSettings(input: unknown, by: string): Promise<OperationalSettings> {
@@ -902,12 +967,13 @@ export class App {
     return settings;
   }
 
-  whatsappSession() {
-    return this.whatsapp.session();
+  async disconnectStaffTelegram(id: string) {
+    await this.findStaff(id);
+    await this.db.unlinkTelegram("staff", id);
   }
 
-  connectWhatsapp() {
-    return this.whatsapp.connect(this.link("/api/v1/webhooks/openwa"));
+  disconnectSupervisorTelegram(id: string) {
+    return this.db.unlinkTelegram("supervisors", id);
   }
 
   // Recaps (FR-12, FR-14, BR-27, BR-28) --------------------------------------------------
@@ -966,7 +1032,7 @@ export class App {
     await sendEmail(this.env, {
       to: recipients,
       subject: title,
-      html: monthlyEmailHtml(title, recap, this.link("/admin/recap")),
+      html: monthlyEmailHtml(title, recap, this.link("/admin/rekap")),
       attachments: [{ filename: `rekap-kato-${year}-${mm}.xlsx`, content: recapWorkbook(recap) }],
       idempotencyKey: `monthly-report-${year}-${mm}`,
     });
@@ -980,7 +1046,7 @@ export class App {
       case "validate_ticket":
         return this.validateTicket(job.ticket_id, isLastAttempt);
       case "notify_assignment":
-        return this.notifyAssignment(job.assignment_id);
+        return this.notifyAssignment(job.assignment_id, isLastAttempt);
       case "expire_assignment":
         return this.expireAssignment(job.assignment_id);
       case "notify_escalation":

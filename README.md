@@ -1,10 +1,10 @@
 # KATO: Kato Report
 
-Toilet cleanliness reporting for UPI Kampus Tasikmalaya. A visitor scans the QR sticker in a toilet, describes the problem and sends a photo. Gemini checks the report, the cleaning staff for that area get the task on WhatsApp, and the supervisor follows every ticket from a dashboard.
+Toilet cleanliness reporting for UPI Kampus Tasikmalaya. A visitor scans the QR sticker in a toilet, describes the problem and sends a photo. Gemini checks the report, the cleaning staff for that area get the task on Telegram, and the supervisor follows every ticket from a dashboard.
 
 - **Pelapor** (reporter): no account. `/scan` → `/r/{qr}` → `/s/{ticket}` to follow the status.
-- **Petugas** (staff): no account. Tasks arrive on WhatsApp with a signed link to `/t/{token}` to accept and upload proof.
-- **Supervisor**: logs in at `/admin` for the dashboard, recaps with Excel export, staff, toilets and QR stickers, areas, rules and the WhatsApp connection.
+- **Petugas** (staff): no account. Tasks arrive on Telegram with a signed link to `/t/{token}` to accept and upload proof.
+- **Supervisor**: logs in at `/admin` for the dashboard, recaps with Excel export, staff, toilets and QR stickers, areas, rules and the Telegram connection.
 
 Product context and design principles live in [PRODUCT.md](PRODUCT.md).
 
@@ -36,7 +36,7 @@ npm run dev:api                   # API on 127.0.0.1:8787
 npm run dev                       # web app on localhost:5173, proxies /api to the API
 ```
 
-Without an OpenWA gateway and Resend key, WhatsApp and e-mail jobs fail and retry, so reporting and the dashboard still work. The cron does not fire under `wrangler dev`; open `http://127.0.0.1:8787/cdn-cgi/handler/scheduled` to run it once. `.dev.vars` is git-ignored. Never commit API keys.
+Without a Telegram bot and Resend key, tasks escalate to the dashboard and e-mail jobs fail and retry, so reporting still works. The cron does not fire under `wrangler dev`; open `http://127.0.0.1:8787/cdn-cgi/handler/scheduled` to run it once. `.dev.vars` is git-ignored. Never commit API keys.
 
 ## Checks
 
@@ -44,7 +44,7 @@ Without an OpenWA gateway and Resend key, WhatsApp and e-mail jobs fail and retr
 cd frontend && npx vite build && npx tsc -b && npx vitest run
 ```
 
-`npx vite build` regenerates `src/routeTree.gen.ts`, which the type check needs. The Worker tests in `worker/index.test.ts` run the API end to end against local D1 and R2, with Gemini and OpenWA stubbed.
+`npx vite build` regenerates `src/routeTree.gen.ts`, which the type check needs. The Worker tests in `worker/index.test.ts` run the API end to end against local D1 and R2, with Gemini and Telegram stubbed.
 
 CI (`.github/workflows/ci.yml`) runs the same checks and deploys on `v*` tags.
 

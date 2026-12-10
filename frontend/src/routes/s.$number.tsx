@@ -90,7 +90,7 @@ function StatusBody({ ticket }: { ticket: Schemas["PublicTicketStatus"] }) {
         <ol className="flex flex-col" aria-label="Tahap penanganan">
           <Step done label="Laporan diterima" at={ticket.created_at} />
           <Step done={reached.validated} label="Diperiksa sistem" note="Foto dan deskripsi dicek otomatis" />
-          <Step done={reached.assigned} label="Diteruskan ke petugas" note="Petugas area menerima pesan WhatsApp" />
+          <Step done={reached.assigned} label="Diteruskan ke petugas" note="Petugas area menerima pesan Telegram" />
           <Step done={reached.working} label="Sedang dikerjakan" at={ticket.accepted_at} />
           <Step done={reached.done} label="Selesai" at={ticket.resolved_at} last />
         </ol>

@@ -1,8 +1,7 @@
 // End-to-end through the HTTP router against local D1/R2 (Miniflare); outbound fetches are stubbed.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { getPlatformProxy } from "wrangler";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { hmac, toHex } from "./api/crypto";
 import type { Env } from "./api/env";
 import worker from "./index";
 
@@ -52,7 +51,24 @@ async function call(method: string, path: string, init: { json?: unknown; form?:
 const json = async <T = Record<string, unknown>>(r: Response) => (await r.json()) as T;
 
 let messageSeq = 0;
-const sent: { kind: string; to: string; body: Record<string, unknown> }[] = [];
+interface Sent {
+  method: string;
+  id: number;
+  chat_id: string;
+  text: string;
+  reply_markup?: { inline_keyboard: { text: string; callback_data: string }[][] };
+}
+const sent: Sent[] = [];
+const blocked = new Set<string>();
+const messages = (from = 0) => sent.slice(from).filter((m) => m.method === "sendMessage");
+const buttons = (m: Sent) => m.reply_markup?.inline_keyboard.flat().map((b) => b.text) ?? [];
+
+const hook = (update: unknown, secret = "hook-secret") =>
+  call("POST", "/api/v1/webhooks/telegram", { json: update, headers: { "x-telegram-bot-api-secret-token": secret } });
+const start = (chat: number, link: string) =>
+  hook({ message: { message_id: 1, text: `/start ${link.split("start=")[1]}`, chat: { id: chat, type: "private" } } });
+const tap = (chat: number, message: number, option: number) =>
+  hook({ callback_query: { id: "cb", data: String(option), message: { message_id: message, chat: { id: chat, type: "private" } } } });
 let geminiAnswer: Record<string, unknown> = {};
 
 function stubOutbound() {
@@ -61,12 +77,12 @@ function stubOutbound() {
     if (url.includes("generativelanguage.googleapis.com")) {
       return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(geminiAnswer) }] } }] });
     }
-    if (url.startsWith("https://wa.test/api/sessions?")) return Response.json([{ id: "s1" }]);
-    const send = /\/messages\/(send-text|send-poll)$/.exec(url);
-    if (send) {
-      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
-      sent.push({ kind: send[1]!, to: String(body.chatId), body });
-      return Response.json({ messageId: `true_${body.chatId}_MSG${++messageSeq}` });
+    const telegram = /^https:\/\/api\.telegram\.org\/botbot-token\/(\w+)$/.exec(url);
+    if (telegram) {
+      const body = JSON.parse(String(init?.body)) as Omit<Sent, "method" | "id">;
+      if (blocked.has(body.chat_id)) return Response.json({ ok: false, description: "Forbidden: bot was blocked by the user" }, { status: 403 });
+      sent.push({ ...body, method: telegram[1]!, id: ++messageSeq });
+      return Response.json({ ok: true, result: { message_id: messageSeq } });
     }
     throw new Error(`unexpected fetch ${url}`);
   });
@@ -81,11 +97,13 @@ beforeAll(async () => {
     APP_SECRET: "test-secret-that-is-long-enough-123456",
     GEMINI_API_KEYS: "k1",
     SUPERVISOR_SIGNUP_CODE: "kode-uji",
-    OPENWA_URL: "https://wa.test",
-    OPENWA_API_KEY: "wa-key",
-    OPENWA_WEBHOOK_SECRET: "hook-secret",
+    TELEGRAM_BOT_TOKEN: "bot-token",
+    TELEGRAM_BOT_USERNAME: "KatoBot",
+    TELEGRAM_WEBHOOK_SECRET: "hook-secret",
   };
-  await env.DB.batch(statements(readFileSync("migrations/0001_initial.sql", "utf8")).map((s) => env.DB.prepare(s)));
+  for (const file of readdirSync("migrations").sort()) {
+    await env.DB.batch(statements(readFileSync(`migrations/${file}`, "utf8")).map((s) => env.DB.prepare(s)));
+  }
   stubOutbound();
 }, 60_000);
 
@@ -99,6 +117,18 @@ describe("KATO worker", () => {
   let qrToken = "";
   let ticketNumber = "";
   let taskToken = "";
+  let task: Sent;
+  const staffList = async () =>
+    json<{ id: string; name: string; telegram_connected: boolean; telegram_link: string }[]>(await call("GET", "/api/v1/admin/staff", { headers: { cookie } }));
+  const report = async (seed: number) => {
+    const form = new FormData();
+    form.set("description", "Lantai kotor dan bau sejak tadi pagi");
+    form.set("device_id", `device-report-${seed}`);
+    form.set("client_request_id", crypto.randomUUID());
+    form.set("photo", new File([fakeJpeg(seed)], "foto.jpg"));
+    return (await json<{ ticket_number: string }>(await call("POST", `/api/v1/toilets/${qrToken}/reports`, { form }))).ticket_number;
+  };
+  const status = async (number: string) => (await json(await call("GET", `/api/v1/reports/${number}`))).status;
 
   it("serves non-API paths from assets and answers health checks", async () => {
     expect(await (await call("GET", "/admin")).text()).toBe("asset");
@@ -155,6 +185,25 @@ describe("KATO worker", () => {
     expect(await json(publicToilet)).toMatchObject({ building: "Gedung C", floor: 2, min_description_chars: 15 });
   });
 
+  it("connects a chat only through a valid personal link and the webhook secret", async () => {
+    const sri = (await staffList()).find((s) => s.name === "Sri")!;
+    expect(sri).toMatchObject({ telegram_connected: false, telegram_link: expect.stringMatching(/^https:\/\/t\.me\/KatoBot\?start=[\w-]{45}$/) });
+    expect((await hook({}, "salah")).status).toBe(401);
+
+    await start(111, sri.telegram_link.slice(0, -2) + "xx");
+    expect(messages().at(-1)!.text).toContain("link Telegram pribadi");
+    expect((await staffList()).some((s) => s.telegram_connected)).toBe(false);
+
+    expect((await start(111, sri.telegram_link)).status).toBe(204);
+    expect(messages().at(-1)).toMatchObject({ chat_id: "111", text: expect.stringContaining("Halo Sri") });
+    await start(999, sri.telegram_link);
+    expect(messages().at(-1)!.text).toContain("akun Telegram lain");
+
+    const me = await json<{ telegram_link: string }>(await call("GET", "/api/v1/admin/me", { headers: { cookie } }));
+    await start(500, me.telegram_link);
+    expect(await json(await call("GET", "/api/v1/admin/me", { headers: { cookie } }))).toMatchObject({ telegram_connected: true });
+  });
+
   it("takes a report, validates it with AI and notifies the PIC", async () => {
     geminiAnswer = { relevant: true, reason: "Lantai basah.", duplicate_of: null, categories: ["wet_floor"], task_suggestion: "Pel lantai." };
     const form = new FormData();
@@ -173,11 +222,12 @@ describe("KATO worker", () => {
 
     const status = await json(await call("GET", `/api/v1/reports/${ticketNumber.toLowerCase()}`));
     expect(status).toMatchObject({ status: "awaiting_acceptance", location: "Gedung C · Lt 2 · Perempuan · WC 1" });
-    const poll = sent.find((m) => m.kind === "send-poll")!;
-    expect(poll.body).toMatchObject({ name: `Konfirmasi tugas ${ticketNumber}`, options: ["✅ Saya Kerjakan", "❌ Tidak Bisa"] });
-    const text = sent.find((m) => m.kind === "send-text")!;
-    taskToken = /\/t\/([^\s]+)/.exec(String(text.body.text))![1]!;
-    expect(String(text.body.text)).toContain("Lantai becek");
+    task = messages().find((m) => buttons(m).length)!;
+    expect(task.chat_id).toBe("111");
+    expect(buttons(task)).toEqual(["✅ Saya Kerjakan", "❌ Tidak Bisa"]);
+    expect(task.text).toContain("<b>Tugas kebersihan baru</b>");
+    expect(task.text).toContain("Lantai becek");
+    taskToken = /\/t\/([^\s]+)/.exec(task.text)![1]!;
   });
 
   it("strips metadata from stored photos", async () => {
@@ -187,18 +237,15 @@ describe("KATO worker", () => {
     expect(photo.length).toBe(fakeJpeg(1).length - 8);
   });
 
-  it("accepts through a signed WhatsApp poll vote and resolves with a proof photo", async () => {
-    const poll = sent.find((m) => m.kind === "send-poll")!;
-    const pollId = `MSG${sent.indexOf(poll) + 1}`;
-    const vote = JSON.stringify({ event: "poll.vote", data: { pollMessageId: `true_x_${pollId}`, voterId: poll.to, selectedOptions: ["✅ Saya Kerjakan"] } });
-    const unsigned = await call("POST", "/api/v1/webhooks/openwa", { body: vote });
-    expect(unsigned.status).toBe(401);
-    const signature = `sha256=${toHex(await hmac("hook-secret", vote))}`;
-    expect((await call("POST", "/api/v1/webhooks/openwa", { body: vote, headers: { "x-openwa-signature": signature } })).status).toBe(204);
+  it("accepts through the Telegram button and resolves with a proof photo", async () => {
+    await tap(999, task.id, 0);
+    expect(await status(ticketNumber)).toBe("awaiting_acceptance");
+    expect((await tap(111, task.id, 0)).status).toBe(204);
+    expect(sent.some((m) => m.method === "editMessageReplyMarkup" && m.chat_id === "111")).toBe(true);
 
-    const task = await json(await call("GET", `/api/v1/tasks/${taskToken}`));
-    expect(task).toMatchObject({ status: "in_progress", can_accept: false, can_complete: true, staff_name: expect.any(String) });
-    expect(sent.at(-1)!.body.text).toContain("ambil foto bukti");
+    const view = await json(await call("GET", `/api/v1/tasks/${taskToken}`));
+    expect(view).toMatchObject({ status: "in_progress", can_accept: false, can_complete: true, staff_name: expect.any(String) });
+    expect(messages().at(-1)!.text).toContain("ambil foto bukti");
 
     const reused = new FormData();
     reused.set("photo", new File([fakeJpeg(1)], "bukti.jpg"));
@@ -247,9 +294,41 @@ describe("KATO worker", () => {
     const before = sent.length;
     await call("POST", `/api/v1/toilets/${toilet.report_url.split("/r/")[1]}/reports`, { form });
     expect(await json(await call("GET", "/api/v1/reports/KTO-000002"))).toMatchObject({ status: "escalated" });
-    const escalation = sent.slice(before).find((m) => m.kind === "send-text")!;
-    expect(escalation.to).toBe("6281234567890@c.us");
-    expect(String(escalation.body.text)).toContain("Tidak ada PIC aktif");
+    const escalation = messages(before)[0]!;
+    expect(escalation).toMatchObject({ chat_id: "500", text: expect.stringContaining("Tidak ada petugas aktif") });
+    expect(escalation.text).toMatch(/https:\/\/kato\.test\/admin\/tiket\/[\w-]{36}/);
+    // Miranda never pressed Start, so only Sri is offered.
+    expect(buttons(escalation)).toEqual(["Sri"]);
+  });
+
+  it("passes a declined task on once, from the supervisor's button", async () => {
+    const before = sent.length;
+    const number = await report(10);
+    await tap(111, messages(before)[0]!.id, 1);
+    expect(await status(number)).toBe("escalated");
+    const escalation = messages(before).find((m) => m.chat_id === "500")!;
+    await tap(500, escalation.id, 0);
+    expect(await status(number)).toBe("awaiting_acceptance");
+    const tasks = messages(before).filter((m) => m.chat_id === "111").length;
+    await tap(500, escalation.id, 0);
+    expect(sent.at(-1)!.text).toBe("Pesan ini sudah dijawab.");
+    expect(messages(before).filter((m) => m.chat_id === "111")).toHaveLength(tasks);
+  });
+
+  it("escalates and disconnects when the staff member blocked the bot", async () => {
+    blocked.add("111");
+    expect(await status(await report(11))).toBe("escalated");
+    const sri = (await staffList()).find((s) => s.name === "Sri")!;
+    expect(sri.telegram_connected).toBe(false);
+    const list = await json<{ items: { id: string }[] }>(await call("GET", "/api/v1/admin/tickets?status=escalated", { headers: { cookie } }));
+    const refused = await call("POST", `/api/v1/admin/tickets/${list.items[0]!.id}/reassign`, { headers: { cookie }, json: { staff_id: sri.id } });
+    expect(refused.status).toBe(422);
+
+    blocked.delete("111");
+    await start(111, sri.telegram_link);
+    expect((await call("DELETE", `/api/v1/admin/staff/${sri.id}/telegram`)).status).toBe(401);
+    expect((await call("DELETE", `/api/v1/admin/staff/${sri.id}/telegram`, { headers: { cookie } })).status).toBe(204);
+    expect((await staffList()).some((s) => s.telegram_connected)).toBe(false);
   });
 
   it("lists toilets without QR tokens and takes a report for a toilet picked by hand", async () => {

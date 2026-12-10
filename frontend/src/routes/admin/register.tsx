@@ -53,7 +53,7 @@ function Register() {
             <Input id={id} aria-describedby={describedBy} invalid={invalid} icon={Mail} type="email" autoComplete="email" inputMode="email" required value={form.email} onChange={set("email")} placeholder="nama@upi.edu" />
           )}
         </Field>
-        <Field label="Nomor WhatsApp" error={fieldError("whatsapp")} hint="Eskalasi tiket dikirim ke nomor ini.">
+        <Field label="Nomor HP" error={fieldError("whatsapp")} hint="Untuk kontak. Notifikasi dihubungkan lewat Telegram setelah masuk.">
           {({ id, describedBy, invalid }) => (
             <Input id={id} aria-describedby={describedBy} invalid={invalid} icon={Phone} type="tel" autoComplete="tel" inputMode="tel" required value={form.whatsapp} onChange={set("whatsapp")} placeholder="08xxxxxxxxxx" />
           )}

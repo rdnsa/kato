@@ -78,7 +78,7 @@ const uuidText = (b: Uint8Array) => {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 };
 
-/** Task links carry a 128-bit truncated MAC: plenty against guessing and short enough for WhatsApp (BR-07). */
+/** Task links carry a 128-bit truncated MAC: plenty against guessing and short enough for a chat message (BR-07). */
 const TASK_TAG_LEN = 16;
 
 export async function signTaskLink(secret: string, assignmentId: string) {
@@ -96,6 +96,28 @@ export async function verifyTaskLink(secret: string, token: string): Promise<str
   if (id?.length !== 16 || tag?.length !== TASK_TAG_LEN) return null;
   const expected = (await labelled(secret, "task-link", id)).subarray(0, TASK_TAG_LEN);
   return constantTimeEqual(expected, tag) ? uuidText(id) : null;
+}
+
+export type TelegramOwner = "staff" | "supervisors";
+
+/**
+ * `/start` payload that ties a chat to one person; Telegram allows 64 characters of [A-Za-z0-9_-].
+ * shortcut: the link never expires, but it only works while nobody is connected; add a nonce column if links leak.
+ */
+export async function signTelegramLink(secret: string, owner: TelegramOwner, id: string) {
+  const bytes = uuidBytes(id);
+  if (bytes?.length !== 16) throw new Error(`not a uuid: ${id}`);
+  const tag = await labelled(secret, `telegram-${owner}`, bytes);
+  return `${owner === "staff" ? "s" : "v"}${base64url(bytes)}${base64url(tag.subarray(0, TASK_TAG_LEN))}`;
+}
+
+export async function verifyTelegramLink(secret: string, payload: string): Promise<{ owner: TelegramOwner; id: string } | null> {
+  if (!/^[sv][A-Za-z0-9_-]{44}$/.test(payload)) return null;
+  const owner: TelegramOwner = payload[0] === "s" ? "staff" : "supervisors";
+  const bytes = fromBase64url(payload.slice(1, 23));
+  if (bytes?.length !== 16) return null;
+  const id = uuidText(bytes);
+  return constantTimeEqualText(payload, await signTelegramLink(secret, owner, id)) ? { owner, id } : null;
 }
 
 /** Keyed hash of a device id or e-mail, so raw values are never stored (BR-31). */

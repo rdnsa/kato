@@ -3,10 +3,8 @@ import { useState } from "react";
 import { ApiError, api, errorMessage, unwrap, type Schemas } from "../../api/client";
 import { SectionTitle } from "../../components/admin";
 import { useToast } from "../../components/toast";
-import { Badge, Button, Field, Input, Notice, Panel, Skeleton, TextArea } from "../../components/ui";
-import { formatPhone } from "../../lib/format";
-import type { Tone } from "../../lib/labels";
-import { qrSvg } from "./qr-sticker";
+import { Badge, Button, buttonClass, Field, Input, Notice, Panel, Skeleton, TextArea } from "../../components/ui";
+import { meQuery } from "../../lib/admin";
 
 type Settings = Schemas["OperationalSettings"];
 type NumberKey = Exclude<keyof Settings, "templates">;
@@ -17,84 +15,52 @@ const settingsQuery = { queryKey: ["settings"], queryFn: () => unwrap(api.GET("/
 export function SettingsSection() {
   return (
     <>
-      <WhatsAppPanel />
+      <TelegramPanel />
       <OperationalSettingsForm />
     </>
   );
 }
 
-const WA_STATUS: Record<string, { label: string; tone: Tone }> = {
-  ready: { label: "Terhubung", tone: "success" },
-  qr_ready: { label: "Menunggu pindai QR", tone: "warning" },
-  created: { label: "Menyiapkan sesi", tone: "info" },
-  initializing: { label: "Menyiapkan sesi", tone: "info" },
-  authenticating: { label: "Memverifikasi", tone: "info" },
-  disconnected: { label: "Terputus", tone: "danger" },
-  action_required: { label: "Perlu tindakan", tone: "danger" },
-  failed: { label: "Gagal", tone: "danger" },
-};
-
-/** Every task and escalation goes out over this session, so a disconnect stalls dispatch. */
-function WhatsAppPanel() {
+/** Escalations go to the chat of each supervisor who connected one. */
+function TelegramPanel() {
+  const toast = useToast();
   const queryClient = useQueryClient();
-  const session = useQuery({
-    queryKey: ["whatsapp"],
-    queryFn: () => unwrap(api.GET("/api/v1/admin/whatsapp")),
-    refetchInterval: (q) => (q.state.data?.status === "ready" ? 60_000 : 5_000),
+  // Pressing Start happens in the Telegram app, so poll until the connection shows up.
+  const { data: me } = useQuery({ ...meQuery, staleTime: 0, refetchInterval: (q) => (q.state.data?.telegram_connected ? false : 5_000) });
+  const disconnect = useMutation({
+    mutationFn: () => unwrap(api.DELETE("/api/v1/admin/me/telegram")),
+    onSuccess: () => {
+      toast("Telegram diputuskan");
+      return queryClient.invalidateQueries({ queryKey: meQuery.queryKey });
+    },
   });
-  const connect = useMutation({
-    mutationFn: () => unwrap(api.POST("/api/v1/admin/whatsapp/connect")),
-    onSuccess: (data) => queryClient.setQueryData(["whatsapp"], data),
-  });
-  const s = session.data;
-  const status = s ? (WA_STATUS[s.status] ?? { label: s.status, tone: "neutral" as Tone }) : null;
-  const canConnect = s && ["disconnected", "failed", "action_required", "created"].includes(s.status);
+  if (!me) return <Skeleton className="mt-6 h-40" />;
 
   return (
     <Panel className="mt-6">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-heading font-semibold">WhatsApp pengirim</h2>
-          <p className="mt-1 text-sm text-muted">Nomor ini mengirim tugas ke petugas dan eskalasi ke supervisor.</p>
+          <h2 className="text-heading font-semibold">Telegram Anda</h2>
+          <p className="mt-1 text-sm text-muted">Tiket yang ditolak atau tidak direspons petugas dikirim ke sini.</p>
         </div>
-        {status && <Badge tone={status.tone}>{status.label}</Badge>}
+        <Badge tone={me.telegram_connected ? "success" : "warning"}>{me.telegram_connected ? "Terhubung" : "Belum terhubung"}</Badge>
       </div>
-
-      {session.isPending && <Skeleton className="mt-4 h-16" />}
-      {session.isError && (
-        <div className="mt-4">
-          <Notice tone="danger">{errorMessage(session.error)}</Notice>
-        </div>
-      )}
-      {s?.status === "ready" && s.phone && <p className="tabular mt-4 font-semibold">{formatPhone(s.phone)}</p>}
-      {s?.status === "qr_ready" && s.qr && (
-        <div className="mt-4 flex flex-col items-center gap-3 sm:flex-row sm:items-start">
-          {s.qr.startsWith("data:") ? (
-            <img src={s.qr} alt="QR untuk menautkan WhatsApp" className="size-56 rounded-xl border border-line" />
-          ) : (
-            <div
-              className="size-56 rounded-xl border border-line p-2 [&_svg]:size-full"
-              role="img"
-              aria-label="QR untuk menautkan WhatsApp"
-              dangerouslySetInnerHTML={{ __html: qrSvg(s.qr) }}
-            />
-          )}
-          <ol className="list-decimal space-y-1 pl-5 text-sm text-muted">
-            <li>Buka WhatsApp di ponsel pengirim.</li>
-            <li>Ketuk Perangkat tertaut, lalu Tautkan perangkat.</li>
-            <li>Arahkan kamera ke QR ini. Halaman ini diperbarui sendiri.</li>
-          </ol>
-        </div>
-      )}
-      {canConnect && (
-        <div className="mt-4 flex flex-col gap-3">
-          <Notice tone="warning">Selama WhatsApp terputus, tugas baru tidak sampai ke petugas.</Notice>
-          <Button className="w-full md:w-auto md:self-start" loading={connect.isPending} onClick={() => connect.mutate()}>
-            Hubungkan WhatsApp
+      <div className="mt-4 flex flex-col gap-3">
+        {me.telegram_connected ? (
+          <Button variant="secondary" className="w-full md:w-auto md:self-start" loading={disconnect.isPending} onClick={() => disconnect.mutate()}>
+            Putuskan Telegram
           </Button>
-          {connect.isError && <Notice tone="danger">{errorMessage(connect.error)}</Notice>}
-        </div>
-      )}
+        ) : (
+          <>
+            <a href={me.telegram_link} target="_blank" rel="noreferrer" className={buttonClass("primary", "lg", "w-full md:w-auto md:self-start")}>
+              Hubungkan Telegram
+            </a>
+            <p className="text-sm text-muted">Di Telegram, tekan Start. Halaman ini diperbarui sendiri.</p>
+          </>
+        )}
+        {disconnect.isError && <Notice tone="danger">{errorMessage(disconnect.error)}</Notice>}
+      </div>
+      <p className="mt-4 text-sm text-muted">Link untuk petugas ada di bagian Petugas.</p>
     </Panel>
   );
 }
@@ -177,8 +143,8 @@ function SettingsForm({ initial }: { initial: Settings }) {
       </Panel>
 
       <Panel>
-        <h3 className="font-bold">Template pesan WhatsApp</h3>
-        <p className="mt-1 text-sm text-muted">Teks di dalam kurung kurawal diganti otomatis saat pesan dikirim.</p>
+        <h3 className="font-bold">Template pesan Telegram</h3>
+        <p className="mt-1 text-sm text-muted">Teks di dalam kurung kurawal diganti otomatis saat pesan dikirim. Apit kata dengan *bintang* untuk menebalkannya.</p>
         <div className="mt-4 flex flex-col gap-4">
           {TEMPLATE_FIELDS.map((f) => (
             <Field key={f.key} label={f.label} hint={`Bisa dipakai: ${f.placeholders}`} error={fieldError(f.key)}>

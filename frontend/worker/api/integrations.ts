@@ -1,5 +1,5 @@
-/** Outbound services: Gemini (report validation), OpenWA (WhatsApp) and Resend (e-mail). */
-import { base64, constantTimeEqual, fromHex, hmac } from "./crypto";
+/** Outbound services: Gemini (report validation), Telegram (tasks and escalations) and Resend (e-mail). */
+import { base64 } from "./crypto";
 import { ISSUE_CATEGORIES, type IssueCategory, isOneOf, unavailable } from "./domain";
 import type { Env } from "./env";
 
@@ -184,156 +184,85 @@ export async function analyzeReport(env: Env, input: AnalysisInput): Promise<Ver
   throw unavailable("gemini", failures.join(", "));
 }
 
-// WhatsApp (OpenWA) -------------------------------------------------------------------------
+// Telegram ----------------------------------------------------------------------------------
 
-export interface WhatsAppSession {
-  status: string;
-  phone: string | null;
-  /** QR payload to render while waiting for the phone to link. */
-  qr: string | null;
-}
+export type TelegramUpdate =
+  | { type: "start"; chatId: string; payload: string }
+  | { type: "tap"; callbackId: string; chatId: string; messageId: number; option: number };
 
-export interface PollVote {
-  poll_message_id: string;
-  /** `<digits>@c.us`, or an opaque `@lid` id. */
-  voter: string;
-  selected: string[];
-}
-
-/** Engines spell message ids differently (`true_628…@c.us_3EB0…` vs `3EB0…`); the last segment is shared. */
-export const rawMessageId = (id: string) => id.split("_").pop() ?? id;
-
-/** Returns the vote when the webhook body is a `poll.vote` event; other events yield null. */
-export function parsePollVote(body: string): PollVote | null {
+/** `/start` and button taps in private chats; every other update yields null. */
+export function parseTelegramUpdate(body: string): TelegramUpdate | null {
+  type Message = { message_id?: unknown; text?: unknown; chat?: { id?: unknown; type?: unknown } };
+  let update: { message?: Message; callback_query?: { id?: unknown; data?: unknown; message?: Message } } | null;
   try {
-    const envelope = JSON.parse(body) as { event?: string; data?: { pollMessageId?: unknown; voterId?: unknown; selectedOptions?: unknown } };
-    const data = envelope.data;
-    if (envelope.event !== "poll.vote" || !data) return null;
-    if (typeof data.pollMessageId !== "string" || typeof data.voterId !== "string" || !Array.isArray(data.selectedOptions)) {
-      return null;
-    }
-    return {
-      poll_message_id: rawMessageId(data.pollMessageId),
-      voter: data.voterId,
-      selected: data.selectedOptions.filter((o): o is string => typeof o === "string"),
-    };
+    update = JSON.parse(body);
   } catch {
     return null;
   }
+  const tap = update?.callback_query;
+  const message = tap ? tap.message : update?.message;
+  if (message?.chat?.type !== "private" || typeof message.chat.id !== "number") return null;
+  const chatId = String(message.chat.id);
+  if (tap) {
+    if (typeof tap.id !== "string" || typeof message.message_id !== "number" || !/^\d{1,2}$/.test(String(tap.data))) return null;
+    return { type: "tap", callbackId: tap.id, chatId, messageId: message.message_id, option: Number(tap.data) };
+  }
+  const start = typeof message.text === "string" ? /^\/start(?:\s+(\S+))?\s*$/.exec(message.text) : null;
+  return start && { type: "start", chatId, payload: start[1] ?? "" };
 }
 
-/** `X-OpenWA-Signature: sha256=<hex HMAC of the raw body>`. */
-export async function verifyOpenWaSignature(env: Env, body: string, header: string | null) {
-  const secret = env.OPENWA_WEBHOOK_SECRET;
-  const signature = header?.startsWith("sha256=") ? fromHex(header.slice(7)) : null;
-  if (!secret || !signature) return false;
-  return constantTimeEqual(await hmac(secret, body), signature);
-}
+/** Escapes the text for Telegram's HTML mode and turns the templates' `*bold*` into tags. */
+export const telegramHtml = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\*([^*\n]+)\*/g, "<b>$1</b>");
 
-const chatId = (phone: string) => `${phone}@c.us`;
-let cachedSessionId: string | null = null;
-
-/**
- * WhatsApp through a self-hosted OpenWA gateway. Sends carry OpenWA's `Idempotency-Key`, so a job
- * retried after a timeout never messages a staff member twice.
- */
-export class OpenWa {
+export class Telegram {
   constructor(private readonly env: Env) {}
 
-  private get base() {
-    const url = this.env.OPENWA_URL?.replace(/\/$/, "");
-    if (!url || !this.env.OPENWA_API_KEY) throw unavailable("whatsapp", "OPENWA_URL / OPENWA_API_KEY are not set");
-    return url;
-  }
-
-  private async call(method: string, path: string, body?: unknown, idempotencyKey?: string) {
-    const headers: Record<string, string> = { "X-API-Key": this.env.OPENWA_API_KEY ?? "" };
-    if (body !== undefined) headers["content-type"] = "application/json";
-    if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
+  private async call(method: string, body: unknown) {
+    const token = this.env.TELEGRAM_BOT_TOKEN;
+    if (!token) throw unavailable("telegram", "TELEGRAM_BOT_TOKEN is not set");
     let response: Response;
     try {
-      response = await fetch(`${this.base}${path}`, {
-        method,
-        headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
-        signal: AbortSignal.timeout(30_000),
+      response = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(15_000),
       });
     } catch (e) {
-      throw unavailable("whatsapp", String(e));
+      // The URL holds the bot token and errors end up in logs and the jobs table.
+      throw unavailable("telegram", `${method}: ${String(e).replaceAll(token, "***")}`);
     }
-    const payload = (await response.json().catch(() => null)) as unknown;
-    return { status: response.status, ok: response.ok, payload };
+    const payload = (await response.json().catch(() => null)) as { result?: unknown; description?: string } | null;
+    return { status: response.status, ok: response.ok, result: payload?.result, description: payload?.description ?? "" };
   }
 
-  /** Finds the configured session by name, creating it on first use. */
-  private async sessionId() {
-    if (cachedSessionId) return cachedSessionId;
-    const name = this.env.OPENWA_SESSION || "kato";
-    const found = await this.call("GET", `/api/sessions?name=${encodeURIComponent(name)}`);
-    let id = found.ok && Array.isArray(found.payload) ? (found.payload[0] as { id?: string } | undefined)?.id : undefined;
-    if (!id) {
-      const created = await this.call("POST", "/api/sessions", { name });
-      id = created.ok ? (created.payload as { id?: string } | null)?.id : undefined;
-      if (!id) throw unavailable("whatsapp", `cannot create session: HTTP ${created.status} ${JSON.stringify(created.payload)}`);
-    }
-    cachedSessionId = id;
+  /** Returns the message id, or null when this person blocked the bot or deleted the account. */
+  async send(chatId: string, text: string, buttons: string[] = []): Promise<number | null> {
+    const { ok, status, result, description } = await this.call("sendMessage", {
+      chat_id: chatId,
+      text: telegramHtml(text),
+      parse_mode: "HTML",
+      link_preview_options: { is_disabled: true },
+      ...(buttons.length && { reply_markup: { inline_keyboard: buttons.map((label, i) => [{ text: label, callback_data: String(i) }]) } }),
+    });
+    if (status === 403 || (status === 400 && description.includes("chat not found"))) return null;
+    const id = (result as { message_id?: unknown } | undefined)?.message_id;
+    if (!ok || typeof id !== "number") throw unavailable("telegram", `sendMessage: HTTP ${status} ${description}`);
     return id;
   }
 
-  private async sessionCall(method: string, suffix: string, body?: unknown, idempotencyKey?: string) {
-    const result = await this.call(method, `/api/sessions/${await this.sessionId()}${suffix}`, body, idempotencyKey);
-    // The session was deleted in the OpenWA dashboard; look it up again next time.
-    if (result.status === 404 && suffix === "") cachedSessionId = null;
-    return result;
+  /** Stops the button's spinner with a popup. The decision is already saved, so failures are only logged. */
+  async answerTap(callbackId: string, text: string) {
+    await this.call("answerCallbackQuery", { callback_query_id: callbackId, text: text.slice(0, 200), show_alert: true }).catch((e) =>
+      console.warn(`answering a button tap failed: ${String(e)}`),
+    );
   }
 
-  private async send(kind: string, body: unknown, idempotencyKey: string) {
-    const { ok, status, payload } = await this.sessionCall("POST", `/messages/${kind}`, body, idempotencyKey);
-    if (!ok) throw unavailable("whatsapp", `${kind} failed: HTTP ${status} ${JSON.stringify(payload)}`);
-    const id = (payload as { messageId?: unknown } | null)?.messageId;
-    if (typeof id !== "string") throw unavailable("whatsapp", `${kind} answered without messageId`);
-    return rawMessageId(id);
-  }
-
-  /** Returns the message id. Retries with the same key never send twice. */
-  sendText(to: string, text: string, idempotencyKey: string) {
-    return this.send("send-text", { chatId: chatId(to), text }, idempotencyKey);
-  }
-
-  sendPoll(to: string, question: string, options: string[], idempotencyKey: string) {
-    return this.send("send-poll", { chatId: chatId(to), name: question, options }, idempotencyKey);
-  }
-
-  async session(): Promise<WhatsAppSession> {
-    const { ok, status, payload } = await this.sessionCall("GET", "");
-    if (!ok) throw unavailable("whatsapp", `session status: HTTP ${status}`);
-    const info = (payload ?? {}) as { status?: string; phone?: string };
-    const state = info.status ?? "unknown";
-    let qr: string | null = null;
-    if (state === "qr_ready") {
-      const code = await this.sessionCall("GET", "/qr");
-      qr = (code.payload as { qrCode?: string } | null)?.qrCode ?? null;
-    }
-    return { status: state, phone: info.phone ?? null, qr };
-  }
-
-  /** Starts the gateway session and registers the webhook; returns the new state. */
-  async connect(webhookUrl: string): Promise<WhatsAppSession> {
-    const hooks = await this.sessionCall("GET", "/webhooks");
-    const registered = Array.isArray(hooks.payload) && hooks.payload.some((h: { url?: string }) => h.url === webhookUrl);
-    if (hooks.ok && !registered) {
-      const hook = { url: webhookUrl, events: ["poll.vote"], secret: this.env.OPENWA_WEBHOOK_SECRET };
-      const created = await this.sessionCall("POST", "/webhooks", hook);
-      if (!created.ok) {
-        throw unavailable("whatsapp", `webhook registration failed: HTTP ${created.status} ${JSON.stringify(created.payload)}`);
-      }
-    }
-    const started = await this.sessionCall("POST", "/start");
-    // 409 means the session is already running, which is what we want.
-    if (!started.ok && started.status !== 409) {
-      throw unavailable("whatsapp", `session start failed: HTTP ${started.status} ${JSON.stringify(started.payload)}`);
-    }
-    return this.session();
+  async removeButtons(chatId: string, messageId: number) {
+    await this.call("editMessageReplyMarkup", { chat_id: chatId, message_id: messageId }).catch((e) =>
+      console.warn(`removing buttons failed: ${String(e)}`),
+    );
   }
 }
 

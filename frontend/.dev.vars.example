@@ -5,10 +5,9 @@ APP_SECRET=
 # Comma-separated, in fallback order.
 GEMINI_API_KEYS=
 SUPERVISOR_SIGNUP_CODE=
-# Optional: an OpenWA gateway. Without it WhatsApp jobs fail and retry; reporting still works.
-OPENWA_URL=
-OPENWA_API_KEY=
-OPENWA_WEBHOOK_SECRET=
+# Optional: the Telegram bot from @BotFather. Without it tasks escalate to the dashboard; reporting still works.
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_WEBHOOK_SECRET=
 # Optional: monthly recap e-mail.
 RESEND_API_KEY=
 MAIL_FROM=

@@ -2,6 +2,7 @@
  * D1 persistence. Writes that belong together go through `db.batch`, which D1 runs as one
  * transaction; the ticket version trigger makes a stale write abort the whole batch.
  */
+import type { TelegramOwner } from "./crypto";
 import type { components } from "../../src/api/schema";
 import {
   AppError,
@@ -40,7 +41,9 @@ export interface Area {
 export interface Staff {
   id: string;
   name: string;
+  /** Contact number only; tasks go to `telegram_chat_id`. */
   whatsapp: string;
+  telegram_chat_id: string | null;
   area_ids: string[];
   is_active: boolean;
   created_at: string;
@@ -51,6 +54,7 @@ export interface Supervisor {
   name: string;
   email: string;
   whatsapp: string;
+  telegram_chat_id: string | null;
   password_hash: string;
   created_at: string;
 }
@@ -72,8 +76,9 @@ export interface PromptOption {
   action: PromptAction;
 }
 
-/** An outgoing WhatsApp poll waiting for a vote. */
-export interface WaPrompt {
+/** A Telegram message whose buttons wait for a tap. */
+export interface Prompt {
+  /** `<chat id>:<message id>`; Telegram numbers messages per chat. */
   message_id: string;
   ticket_id: string;
   assignment_id: string | null;
@@ -134,9 +139,9 @@ type Row = Record<string, unknown>;
 const toTicket = (r: Row): Ticket => ({ ...(r as unknown as Ticket), issue_categories: json<IssueCategory[]>(r.issue_categories, []) });
 const toToilet = (r: Row): Toilet => ({ ...(r as unknown as Toilet), is_active: bool(r.is_active) });
 const toStaff = (r: Row): Staff => ({ ...(r as unknown as Staff), is_active: bool(r.is_active), area_ids: json<string[]>(r.area_ids, []) });
-const toPrompt = (r: Row): WaPrompt => ({ ...(r as unknown as WaPrompt), options: json<PromptOption[]>(r.options, []) });
+const toPrompt = (r: Row): Prompt => ({ ...(r as unknown as Prompt), options: json<PromptOption[]>(r.options, []) });
 
-const STAFF_SELECT = `SELECT s.id, s.name, s.whatsapp, s.is_active, s.created_at,
+const STAFF_SELECT = `SELECT s.id, s.name, s.whatsapp, s.telegram_chat_id, s.is_active, s.created_at,
   (SELECT json_group_array(area_id) FROM (SELECT area_id FROM staff_areas WHERE staff_id = s.id ORDER BY area_id)) AS area_ids
   FROM staff s`;
 
@@ -356,9 +361,10 @@ export class Db {
     return row && toStaff(row);
   }
 
-  async activeStaffForArea(areaId: string) {
+  /** Staff who can receive a task: active, in the area and connected to Telegram. */
+  async reachableStaffForArea(areaId: string) {
     const rows = await this.all<Row>(
-      `${STAFF_SELECT} WHERE s.is_active = 1 AND s.id IN (SELECT staff_id FROM staff_areas WHERE area_id = ?) ORDER BY s.name`,
+      `${STAFF_SELECT} WHERE s.is_active = 1 AND s.telegram_chat_id IS NOT NULL AND s.id IN (SELECT staff_id FROM staff_areas WHERE area_id = ?) ORDER BY s.name`,
       areaId,
     );
     return rows.map(toStaff);
@@ -391,8 +397,27 @@ export class Db {
     return this.first<Supervisor>("SELECT * FROM supervisors WHERE lower(email) = lower(?)", email);
   }
 
-  supervisorByPhone(phone: string) {
-    return this.first<Supervisor>("SELECT * FROM supervisors WHERE whatsapp = ? ORDER BY created_at LIMIT 1", phone);
+  supervisorByChat(chatId: string) {
+    return this.first<Supervisor>("SELECT * FROM supervisors WHERE telegram_chat_id = ? ORDER BY created_at LIMIT 1", chatId);
+  }
+
+  // Telegram connections ----------------------------------------------------------------
+
+  /** Connects the chat unless another one already is; returns the person and the chat now in force. */
+  async linkTelegram(owner: TelegramOwner, id: string, chatId: string) {
+    await this.run(`UPDATE ${owner} SET telegram_chat_id = ? WHERE id = ? AND telegram_chat_id IS NULL`, chatId, id);
+    return this.first<{ name: string; telegram_chat_id: string }>(`SELECT name, telegram_chat_id FROM ${owner} WHERE id = ?`, id);
+  }
+
+  async unlinkTelegram(owner: TelegramOwner, id: string) {
+    await this.run(`UPDATE ${owner} SET telegram_chat_id = NULL WHERE id = ?`, id);
+  }
+
+  /** The person blocked the bot: everyone on this chat has to press Start again. */
+  async forgetChat(chatId: string) {
+    await this.d1.batch(
+      ["staff", "supervisors"].map((t) => this.d1.prepare(`UPDATE ${t} SET telegram_chat_id = NULL WHERE telegram_chat_id = ?`).bind(chatId)),
+    );
   }
 
   async insertSupervisor(s: Supervisor) {
@@ -457,25 +482,30 @@ export class Db {
     await this.run("INSERT INTO settings_revisions (value, created_by, created_at) VALUES (?, ?, ?)", JSON.stringify(settings), by, now);
   }
 
-  // WhatsApp prompts --------------------------------------------------------------------
+  // Message buttons ---------------------------------------------------------------------
 
-  async insertPrompt(p: WaPrompt) {
+  async insertPrompt(p: Prompt) {
     await this.run(
-      `INSERT INTO wa_prompts (message_id, ticket_id, assignment_id, recipient, options, answered_at, created_at)
+      `INSERT INTO prompts (message_id, ticket_id, assignment_id, recipient, options, answered_at, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (message_id) DO NOTHING`,
       p.message_id, p.ticket_id, p.assignment_id, p.recipient, JSON.stringify(p.options), p.answered_at, p.created_at,
     );
   }
 
   async prompt(messageId: string) {
-    const row = await this.first<Row>("SELECT * FROM wa_prompts WHERE message_id = ?", messageId);
+    const row = await this.first<Row>("SELECT * FROM prompts WHERE message_id = ?", messageId);
     return row && toPrompt(row);
   }
 
-  /** False when another vote already answered the prompt. */
+  /** False when another tap already answered the prompt. */
   async markPromptAnswered(messageId: string, at: string) {
-    const result = await this.run("UPDATE wa_prompts SET answered_at = ? WHERE message_id = ? AND answered_at IS NULL", at, messageId);
+    const result = await this.run("UPDATE prompts SET answered_at = ? WHERE message_id = ? AND answered_at IS NULL", at, messageId);
     return result.meta.changes === 1;
+  }
+
+  /** Lets the person tap again after a failure that changed nothing. */
+  async reopenPrompt(messageId: string) {
+    await this.run("UPDATE prompts SET answered_at = NULL WHERE message_id = ?", messageId);
   }
 
   // Jobs -------------------------------------------------------------------------------

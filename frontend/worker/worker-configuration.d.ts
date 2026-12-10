@@ -7,7 +7,7 @@ interface __BaseEnv_Env {
 	ASSETS: Fetcher;
 	PUBLIC_BASE_URL: "https://kato.rdnsa.workers.dev";
 	GEMINI_MODEL: "gemini-3.5-flash";
-	OPENWA_SESSION: "kato";
+	TELEGRAM_BOT_USERNAME: "KatoTestingAgentBot";
 }
 declare namespace Cloudflare {
 	interface GlobalProps {
@@ -20,7 +20,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "PUBLIC_BASE_URL" | "GEMINI_MODEL" | "OPENWA_SESSION">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "PUBLIC_BASE_URL" | "GEMINI_MODEL" | "TELEGRAM_BOT_USERNAME">> {}
 }
 declare module "*.txt" {
 	const value: string;

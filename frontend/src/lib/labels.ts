@@ -2,7 +2,7 @@ import type { Schemas } from "../api/client";
 
 export type Tone = "neutral" | "info" | "warning" | "success" | "danger";
 
-/** Status labels match the backend's `TicketStatus::label_id` so WhatsApp, e-mail and web agree. */
+/** Status labels match the backend's `TicketStatus::label_id` so Telegram, e-mail and web agree. */
 export const TICKET_STATUS: Record<Schemas["TicketStatus"], { label: string; tone: Tone }> = {
   validating: { label: "Divalidasi", tone: "info" },
   rejected: { label: "Ditolak", tone: "danger" },
@@ -35,7 +35,7 @@ export const TOILET_KIND: Record<Schemas["ToiletKind"], string> = {
 };
 
 export const ESCALATION_REASON: Record<Schemas["EscalationReason"], string> = {
-  no_active_pic: "Tidak ada PIC aktif di wilayah ini",
+  no_active_pic: "Tidak ada petugas aktif yang bisa dihubungi lewat Telegram",
   response_timeout: "PIC tidak merespons sebelum batas waktu",
   declined: "PIC menolak tugas",
   ai_unavailable: "Validasi AI tidak tersedia, perlu keputusan supervisor",
@@ -57,7 +57,7 @@ export const EVENT_KIND: Record<string, string> = {
   rejected: "Ditolak saat validasi",
   marked_duplicate: "Ditandai duplikat",
   assigned: "Ditugaskan",
-  notified: "Pesan WhatsApp terkirim",
+  notified: "Pesan Telegram terkirim",
   accepted: "Diterima petugas",
   declined: "Ditolak petugas",
   assignment_expired: "Petugas tidak merespons",

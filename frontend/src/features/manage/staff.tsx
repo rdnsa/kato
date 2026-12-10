@@ -23,7 +23,7 @@ export function StaffSection() {
     <>
       <Panel className="mt-6">
         <h2 className="text-heading font-semibold">Tambah petugas</h2>
-        <p className="mt-1 text-sm text-muted">Tugas dikirim lewat WhatsApp ke nomor ini, jadi pastikan nomornya aktif.</p>
+        <p className="mt-1 text-sm text-muted">Setelah ditambahkan, kirim link Telegram ke petugas. Tugas baru bisa dikirim setelah ia membuka link itu dan menekan Start.</p>
         <StaffForm
           key={formKey}
           areas={areas.data ?? []}
@@ -79,7 +79,21 @@ function useSaveStaff() {
 function StaffRow({ staff, areas, areaName }: { staff: Staff; areas: Schemas["AreaDto"][]; areaName: (id: string) => string }) {
   const toast = useToast();
   const save = useSaveStaff();
+  const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
+  const disconnect = useMutation({
+    mutationFn: () => unwrap(api.DELETE("/api/v1/admin/staff/{id}/telegram", { params: { path: { id: staff.id } } })),
+    onSuccess: () => {
+      toast(`Telegram ${staff.name} diputuskan`);
+      return queryClient.invalidateQueries({ queryKey: staffQuery.queryKey });
+    },
+  });
+  const [showLink, setShowLink] = useState(false);
+  const copyLink = () =>
+    navigator.clipboard.writeText(staff.telegram_link).then(
+      () => toast(`Link Telegram ${staff.name} disalin`),
+      () => setShowLink(true),
+    );
   const body = (patch: Partial<StaffRequest>): StaffRequest => ({
     name: staff.name,
     whatsapp: staff.whatsapp,
@@ -120,8 +134,21 @@ function StaffRow({ staff, areas, areaName }: { staff: Staff; areas: Schemas["Ar
       <p className="text-xs text-muted">
         {staff.area_ids.length === 0 ? "Belum ditugaskan ke area mana pun" : staff.area_ids.map(areaName).join(" · ")}
       </p>
-      {save.isError && <Notice tone="danger">{errorMessage(save.error)}</Notice>}
-      <div className="flex gap-2">
+      <p className={`text-xs ${staff.telegram_connected ? "text-success" : "text-warning"}`}>
+        {staff.telegram_connected ? "Telegram terhubung" : "Telegram belum terhubung, belum bisa menerima tugas"}
+      </p>
+      {showLink && <p className="text-xs break-all select-all">{staff.telegram_link}</p>}
+      {(save.error ?? disconnect.error) && <Notice tone="danger">{errorMessage(save.error ?? disconnect.error)}</Notice>}
+      <div className="flex flex-wrap gap-2">
+        {staff.telegram_connected ? (
+          <Button size="sm" variant="secondary" loading={disconnect.isPending} onClick={() => disconnect.mutate()}>
+            Putuskan
+          </Button>
+        ) : (
+          <Button size="sm" variant="tint" onClick={() => void copyLink()}>
+            Salin link
+          </Button>
+        )}
         <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
           Ubah
         </Button>
@@ -179,7 +206,7 @@ function StaffForm({
             <Input id={id} aria-describedby={describedBy} invalid={invalid} required maxLength={80} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
           )}
         </Field>
-        <Field label="Nomor WhatsApp" hint="Contoh: 0812 3456 7890" error={fieldError("whatsapp")}>
+        <Field label="Nomor HP" hint="Contoh: 0812 3456 7890" error={fieldError("whatsapp")}>
           {({ id, describedBy, invalid }) => (
             <Input id={id} aria-describedby={describedBy} invalid={invalid} required type="tel" inputMode="tel" autoComplete="off" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} />
           )}

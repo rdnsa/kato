@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseDate, periodRange, render, staffOption } from "./app";
 import { DUMMY_PASSWORD_HASH, fromBase64url, hashPassword, signTaskLink, verifyPassword, verifyTaskLink } from "./crypto";
 import { parsePhone, tickets } from "./domain";
+import { parseTelegramUpdate, telegramHtml } from "./integrations";
 import { checkJpeg } from "./jpeg";
 import { crc32 } from "./xlsx";
 
@@ -37,6 +38,12 @@ describe("messages and fields", () => {
     expect(render("Tiket {ticket} di {location} {unknown}", { ticket: "KTO-1", location: "Lt 2" })).toBe("Tiket KTO-1 di Lt 2 {unknown}");
     expect(staffOption("Sri", "6281234567890", false)).toBe("Sri (…7890)");
     expect(parsePhone("0812-3456-7890")).toBe("6281234567890");
+  });
+
+  it("escapes Telegram messages, keeps bold and ignores group chats", () => {
+    expect(telegramHtml("*Tugas* <b>x</b> & https://k.id/t/a_b_c")).toBe("<b>Tugas</b> &lt;b&gt;x&lt;/b&gt; &amp; https://k.id/t/a_b_c");
+    expect(parseTelegramUpdate(JSON.stringify({ message: { text: "/start abc", chat: { id: -5, type: "group" } } }))).toBeNull();
+    expect(parseTelegramUpdate("null")).toBeNull();
   });
 
   it("refuses to accept after the deadline", () => {

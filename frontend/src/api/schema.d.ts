@@ -312,7 +312,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Hand an escalated or waiting ticket to another staff member (FR-08), the fallback for the WhatsApp poll. */
+        /** Hand an escalated or waiting ticket to another staff member (FR-08), the fallback for the Telegram buttons. */
         post: operations["reassign"];
         delete?: never;
         options?: never;
@@ -369,23 +369,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/whatsapp": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["whatsapp"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/whatsapp/connect": {
+    "/api/v1/admin/me/telegram": {
         parameters: {
             query?: never;
             header?: never;
@@ -394,9 +378,26 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Starts the gateway session and registers the webhook; scan the returned QR with the campus phone. */
-        post: operations["connect_whatsapp"];
-        delete?: never;
+        post?: never;
+        /** Stop escalations to this supervisor's Telegram chat. */
+        delete: operations["disconnect_my_telegram"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/staff/{id}/telegram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Disconnect a staff member's Telegram chat so their link can be used again. */
+        delete: operations["disconnect_staff_telegram"];
         options?: never;
         head?: never;
         patch?: never;
@@ -426,7 +427,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The task page a staff member opens from WhatsApp. */
+        /** The task page a staff member opens from Telegram. */
         get: operations["task"];
         put?: never;
         post?: never;
@@ -445,7 +446,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Accept the task from the web page, the fallback for the WhatsApp poll. */
+        /** Accept the task from the web page, the fallback for the Telegram buttons. */
         post: operations["accept_task"];
         delete?: never;
         options?: never;
@@ -521,7 +522,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/webhooks/openwa": {
+    "/api/v1/webhooks/telegram": {
         parameters: {
             query?: never;
             header?: never;
@@ -530,8 +531,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** OpenWA event delivery. Only `poll.vote` is acted on; everything else is acknowledged and ignored. */
-        post: operations["openwa"];
+        /** Telegram updates. `/start` and button taps are acted on; everything else is acknowledged and ignored. */
+        post: operations["telegram"];
         delete?: never;
         options?: never;
         head?: never;
@@ -630,7 +631,7 @@ export interface components {
             email: string;
             password: string;
         };
-        /** @description WhatsApp message bodies. Placeholders in braces are filled by the application layer. */
+        /** @description Telegram message bodies. Placeholders in braces are filled by the application layer. */
         MessageTemplates: {
             /**
              * @description Placeholders: {ticket} {location} {task} {link}
@@ -655,7 +656,7 @@ export interface components {
              *
              *     Detail tiket: {link}
              *
-             *     Pilih *Saya Kerjakan* pada polling di bawah dalam {minutes} menit.
+             *     Ketuk *Saya Kerjakan* di bawah dalam {minutes} menit.
              */
             assignment: string;
             /**
@@ -669,7 +670,7 @@ export interface components {
              *
              *     Dashboard: {link}
              *
-             *     Pilih petugas pada polling di bawah untuk meneruskan tugas.
+             *     Ketuk nama petugas di bawah untuk meneruskan tugas.
              */
             escalation: string;
         };
@@ -723,8 +724,8 @@ export interface components {
             /**
              * @default {
              *       "accepted": "Terima kasih, tugas {ticket} tercatat sedang Anda kerjakan.\n\n📍 {location}\n{task}\n\nSetelah selesai, buka tautan ini dan ambil foto bukti langsung dengan kamera:\n{link}",
-             *       "assignment": "*Tugas kebersihan baru* ({ticket})\n\n📍 {location}\n⚠️ Masalah: {issues}\n\n*Saran tugas:*\n{task}\n\nDetail tiket: {link}\n\nPilih *Saya Kerjakan* pada polling di bawah dalam {minutes} menit.",
-             *       "escalation": "*Eskalasi tiket {ticket}*\n\n📍 {location}\n⚠️ Masalah: {issues}\nAlasan: {reason}\nPIC: {staff} {staff_phone}\n\nDashboard: {link}\n\nPilih petugas pada polling di bawah untuk meneruskan tugas."
+             *       "assignment": "*Tugas kebersihan baru* ({ticket})\n\n📍 {location}\n⚠️ Masalah: {issues}\n\n*Saran tugas:*\n{task}\n\nDetail tiket: {link}\n\nKetuk *Saya Kerjakan* di bawah dalam {minutes} menit.",
+             *       "escalation": "*Eskalasi tiket {ticket}*\n\n📍 {location}\n⚠️ Masalah: {issues}\nAlasan: {reason}\nPIC: {staff} {staff_phone}\n\nDashboard: {link}\n\nKetuk nama petugas di bawah untuk meneruskan tugas."
              *     }
              */
             templates: components["schemas"]["MessageTemplates"];
@@ -892,6 +893,9 @@ export interface components {
             id: components["schemas"]["StaffId"];
             is_active: boolean;
             name: string;
+            telegram_connected: boolean;
+            /** @description Personal t.me link; opening it and pressing Start connects the chat. */
+            telegram_link: string;
             whatsapp: string;
         };
         StatusCount: {
@@ -905,6 +909,9 @@ export interface components {
             email: string;
             id: components["schemas"]["SupervisorId"];
             name: string;
+            telegram_connected: boolean;
+            /** @description Personal t.me link; opening it and pressing Start connects the chat. */
+            telegram_link: string;
             whatsapp: string;
         };
         TaskView: {
@@ -1018,12 +1025,6 @@ export interface components {
             id: components["schemas"]["ToiletId"];
             kind: components["schemas"]["ToiletKind"];
             label: string;
-        };
-        WhatsAppSession: {
-            phone?: string | null;
-            /** @description QR payload to render while waiting for the phone to link. */
-            qr?: string | null;
-            status: string;
         };
     };
     responses: never;
@@ -1712,7 +1713,7 @@ export interface operations {
             };
         };
     };
-    whatsapp: {
+    disconnect_my_telegram: {
         parameters: {
             query?: never;
             header?: never;
@@ -1721,48 +1722,30 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["WhatsAppSession"];
-                };
-            };
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
+                content?: never;
             };
         };
     };
-    connect_whatsapp: {
+    disconnect_staff_telegram: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: components["schemas"]["StaffId"];
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            200: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["WhatsAppSession"];
-                };
-            };
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
+                content?: never;
             };
         };
     };
@@ -1801,7 +1784,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Signed link token from the WhatsApp message */
+                /** @description Signed link token from the Telegram message */
                 token: string;
             };
             cookie?: never;
@@ -2015,17 +1998,16 @@ export interface operations {
             };
         };
     };
-    openwa: {
+    telegram: {
         parameters: {
             query?: never;
             header: {
-                /** @description `sha256=<hex HMAC of the raw body>` */
-                "X-OpenWA-Signature": string;
+                "X-Telegram-Bot-Api-Secret-Token": string;
             };
             path?: never;
             cookie?: never;
         };
-        /** @description OpenWA webhook envelope */
+        /** @description Telegram Update object */
         requestBody: {
             content: {
                 "application/json": unknown;
@@ -2039,14 +2021,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Bad signature */
+            /** @description Bad secret token */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Temporary failure; OpenWA retries the delivery */
+            /** @description Temporary failure; Telegram retries the delivery */
             503: {
                 headers: {
                     [name: string]: unknown;

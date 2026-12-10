@@ -1,6 +1,6 @@
 # Deployment
 
-Production is one Cloudflare Worker with a D1 database, an R2 bucket and a cron trigger. The free Workers plan covers it. Only the WhatsApp gateway lives outside Cloudflare.
+Production is one Cloudflare Worker with a D1 database, an R2 bucket and a cron trigger. The free Workers plan covers it.
 
 Current production:
 
@@ -18,7 +18,7 @@ All commands below run from `frontend/`.
 
 - A Cloudflare account. `npx wrangler login` once on your machine.
 - One or more Gemini API keys from Google AI Studio.
-- For WhatsApp: a phone with a number used only for KATO, and a machine that keeps the OpenWA gateway running (see step 6).
+- A Telegram bot (free, see step 6). Staff and supervisors need the Telegram app.
 - For the monthly e-mail: a [Resend](https://resend.com) account.
 
 ## 1. Resources
@@ -40,9 +40,9 @@ npx wrangler secret put GEMINI_API_KEYS          # comma-separated, in fallback 
 npx wrangler secret put SUPERVISOR_SIGNUP_CODE   # a one-off code for the first supervisor accounts
 ```
 
-`APP_SECRET` signs every staff task link. Changing it later invalidates links already sent. The WhatsApp and Resend secrets come in steps 6 and 7.
+`APP_SECRET` signs every staff task link. Changing it later invalidates links already sent. The Telegram and Resend secrets come in steps 6 and 7.
 
-Plain settings (`PUBLIC_BASE_URL`, `GEMINI_MODEL`, `OPENWA_SESSION`) are `vars` in `wrangler.jsonc`. `PUBLIC_BASE_URL` goes into WhatsApp links and QR codes, so it must be the address people open.
+Plain settings (`PUBLIC_BASE_URL`, `GEMINI_MODEL`, `TELEGRAM_BOT_USERNAME`) are `vars` in `wrangler.jsonc`. `PUBLIC_BASE_URL` goes into Telegram links and QR codes, so it must be the address people open.
 
 ## 3. Deploy
 
@@ -58,7 +58,7 @@ Later releases can deploy from CI on `v*` tags when the repository has `CLOUDFLA
 
 ```sh
 npx wrangler d1 execute kato-upi --remote --file ../deploy/seed/campus.sql
-cp ../deploy/seed/staff.example.sql ../deploy/seed/staff.sql   # fill in the WhatsApp numbers
+cp ../deploy/seed/staff.example.sql ../deploy/seed/staff.sql   # fill in the phone numbers
 npx wrangler d1 execute kato-upi --remote --file ../deploy/seed/staff.sql
 ```
 
@@ -70,19 +70,29 @@ npx wrangler d1 execute kato-upi --remote --file ../deploy/seed/staff.sql
 2. Close registration: `npx wrangler secret delete SUPERVISOR_SIGNUP_CODE`. The register page then refuses new accounts.
 3. In **Manajemen → Toilet & QR**, rename the `WC 1`/`WC 2` labels to where each toilet actually is if that helps staff, then **Cetak semua** prints one A5 sticker per toilet.
 
-## 6. WhatsApp
+## 6. Telegram
 
-OpenWA keeps a WhatsApp Web session open, which a Worker cannot do. Run the gateway on any machine that stays on (a campus PC, a mini PC, a cheap container host) and make it reachable over HTTPS, for example with a Cloudflare Tunnel. Then:
+1. In Telegram, message **@BotFather**, send `/newbot` and keep the token private. Put the bot's username (without `@`) in `TELEGRAM_BOT_USERNAME` in `wrangler.jsonc`.
+2. Store the secrets. The webhook secret is any random string; keep both in `.dev.vars` too, the next step reads them.
 
-```sh
-npx wrangler secret put OPENWA_URL              # https://wa.example.ac.id
-npx wrangler secret put OPENWA_API_KEY          # the gateway's API key
-openssl rand -hex 24 | npx wrangler secret put OPENWA_WEBHOOK_SECRET
-```
+   ```sh
+   npx wrangler secret put TELEGRAM_BOT_TOKEN
+   npx wrangler secret put TELEGRAM_WEBHOOK_SECRET   # openssl rand -hex 24
+   ```
 
-Log in → **Manajemen → Pengaturan → Hubungkan WhatsApp**. That registers the webhook on the gateway and shows a QR. On the KATO phone open WhatsApp → Linked devices → Link a device and scan it. The status turns to *Terhubung*.
+3. After deploying, tell Telegram where to send updates. Repeat this when the address, the token or the secret changes.
 
-Keep the KATO phone charged and online now and then. WhatsApp drops linked devices when the phone stays offline for about two weeks. While WhatsApp is disconnected, new tasks wait in the queue instead of reaching staff, and after 8 failed attempts (about 20 minutes) a task stops retrying; reassign it from the dashboard.
+   ```sh
+   (. ./.dev.vars; curl "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" \
+     --data-urlencode "url=https://kato.yvrtz.workers.dev/api/v1/webhooks/telegram" \
+     --data-urlencode "secret_token=$TELEGRAM_WEBHOOK_SECRET" \
+     --data-urlencode 'allowed_updates=["message","callback_query"]')
+   ```
+
+4. Each supervisor: **Manajemen → Pengaturan → Hubungkan Telegram**, then Start.
+5. Each staff member: **Manajemen → Petugas → Salin link**, send them the link, they press Start. Links are personal.
+
+Staff who are not connected are skipped. When nobody in an area is connected, the ticket escalates to the supervisor and shows on the dashboard. `getWebhookInfo` on the same API shows delivery errors.
 
 ## 7. Monthly e-mail
 

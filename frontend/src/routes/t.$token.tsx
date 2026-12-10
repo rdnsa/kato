@@ -13,7 +13,7 @@ export const Route = createFileRoute("/t/$token")({
   component: TaskPage,
 });
 
-/** Opened from the WhatsApp link: accept, then send the proof photo (Figma "Petugas take photo"). */
+/** Opened from the Telegram link: accept, then send the proof photo (Figma "Petugas take photo"). */
 function TaskPage() {
   const { token } = Route.useParams();
   const queryClient = useQueryClient();

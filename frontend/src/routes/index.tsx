@@ -10,7 +10,7 @@ export const Route = createFileRoute("/")({
 const STEPS: { icon: LucideIcon; title: string; body: string }[] = [
   { icon: QrCode, title: "Pindai QR", body: "Stiker ada di pintu setiap toilet." },
   { icon: Camera, title: "Ceritakan dan foto", body: "Tulis masalahnya, ambil satu foto." },
-  { icon: MessageCircle, title: "Petugas dikabari", body: "Petugas area itu menerima tugas lewat WhatsApp." },
+  { icon: MessageCircle, title: "Petugas dikabari", body: "Petugas area itu menerima tugas lewat Telegram." },
 ];
 
 /** Landing: reporter door first (no login), management second. */

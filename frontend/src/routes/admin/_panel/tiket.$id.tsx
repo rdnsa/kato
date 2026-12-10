@@ -150,7 +150,7 @@ function Detail({ ticket }: { ticket: Schemas["TicketDetail"] }) {
                       <Row label="Oleh" value={a.assigned_by ?? "Sistem"} />
                     </dl>
                     {a.status === "pending" && (
-                      <p className="mt-2 text-xs text-warning">Pesan WhatsApp belum terkirim. Cek koneksi WhatsApp di Manajemen › Pengaturan.</p>
+                      <p className="mt-2 text-xs text-warning">Pesan Telegram belum terkirim. Pengiriman dicoba lagi otomatis.</p>
                     )}
                   </li>
                 ))}
@@ -222,7 +222,7 @@ function Reassign({ ticket }: { ticket: Schemas["TicketDetail"] }) {
   return (
     <Panel>
       <h2 className="text-heading font-semibold">Tugaskan ulang</h2>
-      <p className="mt-1 text-sm text-muted">Petugas terpilih langsung dapat pesan WhatsApp beserta tautan tugas.</p>
+      <p className="mt-1 text-sm text-muted">Petugas terpilih langsung dapat pesan Telegram beserta tautan tugas.</p>
       <form
         className="mt-4 flex flex-col gap-3"
         onSubmit={(e) => {
@@ -235,9 +235,10 @@ function Reassign({ ticket }: { ticket: Schemas["TicketDetail"] }) {
             <Select id={id} value={staffId} onChange={(e) => setStaffId(e.target.value)} required>
               <option value="">Pilih petugas</option>
               {options.map((s) => (
-                <option key={s.id} value={s.id}>
+                <option key={s.id} value={s.id} disabled={!s.telegram_connected}>
                   {s.name}
                   {s.local ? " · area ini" : ""}
+                  {s.telegram_connected ? "" : " · belum terhubung Telegram"}
                 </option>
               ))}
             </Select>

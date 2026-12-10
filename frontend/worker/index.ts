@@ -4,10 +4,11 @@
  * drains the job queue and schedules the monthly recap.
  */
 import { App, parseDate, type RecapPeriod, type TicketFilter } from "./api/app";
+import { constantTimeEqualText } from "./api/crypto";
 import { Db } from "./api/db";
 import { AppError, type Failure, invalid, isOneOf } from "./api/domain";
 import type { Env } from "./api/env";
-import { parsePollVote, verifyOpenWaSignature } from "./api/integrations";
+import { parseTelegramUpdate } from "./api/integrations";
 import { UPLOAD_LIMIT_BYTES } from "./api/jpeg";
 
 const SESSION_COOKIE = "kato_session";
@@ -232,24 +233,24 @@ const routes: [string, RegExp, Handler][] = [
   ],
   ["GET", /^\/api\/v1\/tasks\/([^/]+)\/photo$/, async ({ app, params }) => jpeg(await app.taskReportPhoto(params[0]!))],
 
-  // WhatsApp gateway: only `poll.vote` is acted on; everything else is acknowledged and ignored.
+  // Telegram bot: `/start` links and button taps; everything else is acknowledged and ignored.
   [
     "POST",
-    /^\/api\/v1\/webhooks\/openwa$/,
+    /^\/api\/v1\/webhooks\/telegram$/,
     async ({ app, request }) => {
-      const body = await request.text();
-      if (!(await verifyOpenWaSignature(app.env, body, request.headers.get("x-openwa-signature")))) {
-        console.warn("rejected OpenWA webhook with a bad signature");
+      const secret = app.env.TELEGRAM_WEBHOOK_SECRET;
+      if (!secret || !constantTimeEqualText(request.headers.get("x-telegram-bot-api-secret-token") ?? "", secret)) {
+        console.warn("rejected Telegram webhook with a bad secret");
         return new Response(null, { status: 401 });
       }
-      const vote = parsePollVote(body);
-      if (!vote) return noContent();
+      const update = parseTelegramUpdate(await request.text());
+      if (!update) return noContent();
       try {
-        await app.handlePollVote(vote);
+        await (update.type === "start" ? app.connectTelegram(update.chatId, update.payload) : app.handleTap(update));
         return noContent();
       } catch (e) {
-        // OpenWA retries the delivery.
-        console.warn(`handling a poll vote failed: ${String(e)}`);
+        // Telegram retries the delivery.
+        console.warn(`handling a Telegram update failed: ${String(e)}`);
         return new Response(null, { status: 503 });
       }
     },
@@ -275,6 +276,14 @@ const routes: [string, RegExp, Handler][] = [
     }),
   ],
   ["GET", /^\/api\/v1\/admin\/me$/, admin(async (_, me) => json(me.profile))],
+  [
+    "DELETE",
+    /^\/api\/v1\/admin\/me\/telegram$/,
+    admin(async ({ app }, me) => {
+      await app.disconnectSupervisorTelegram(me.profile.id);
+      return noContent();
+    }),
+  ],
 
   // Dashboard
   ["GET", /^\/api\/v1\/admin\/summary$/, admin(async ({ app }) => json(await app.summary()))],
@@ -321,12 +330,18 @@ const routes: [string, RegExp, Handler][] = [
   ["GET", /^\/api\/v1\/admin\/staff$/, admin(async ({ app }) => json(await app.listStaff()))],
   ["POST", /^\/api\/v1\/admin\/staff$/, admin(async ({ app, request }) => json(await app.createStaff(await readJson(request)), 201))],
   ["PUT", new RegExp(`^/api/v1/admin/staff/(${UUID})$`), admin(async ({ app, params, request }) => json(await app.updateStaff(params[0]!, await readJson(request))))],
+  [
+    "DELETE",
+    new RegExp(`^/api/v1/admin/staff/(${UUID})/telegram$`),
+    admin(async ({ app, params }) => {
+      await app.disconnectStaffTelegram(params[0]!);
+      return noContent();
+    }),
+  ],
 
-  // Settings and WhatsApp gateway
+  // Settings
   ["GET", /^\/api\/v1\/admin\/settings$/, admin(async ({ app }) => json(await app.settings()))],
   ["PUT", /^\/api\/v1\/admin\/settings$/, admin(async ({ app, request }, me) => json(await app.updateSettings(await readJson(request), me.profile.id)))],
-  ["GET", /^\/api\/v1\/admin\/whatsapp$/, admin(async ({ app }) => json(await app.whatsappSession()))],
-  ["POST", /^\/api\/v1\/admin\/whatsapp\/connect$/, admin(async ({ app }) => json(await app.connectWhatsapp()))],
 ];
 
 const SECURITY_HEADERS = { "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-frame-options": "DENY" };
@@ -350,7 +365,7 @@ export async function handleApi(request: Request, env: Env, ctx: ExecutionContex
         response = internalError();
       }
     }
-    // Writes enqueue jobs (AI validation, WhatsApp); start them now instead of waiting for the cron.
+    // Writes enqueue jobs (AI validation, Telegram); start them now instead of waiting for the cron.
     if (request.method !== "GET") ctx.waitUntil(app.drainJobs(3, 25_000).catch((e) => console.error("job drain failed:", e)));
   }
   const headers = new Headers(response.headers);

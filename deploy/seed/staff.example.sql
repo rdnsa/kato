@@ -2,7 +2,7 @@
 -- "Penempatan Lokasi Kerja PHL dan OB 2026" (same people as the AI-complaint project), for Cloudflare D1.
 --
 -- Phone numbers are personal data, so they stay out of git:
---   cp deploy/seed/staff.example.sql deploy/seed/staff.sql   # git-ignored; fill in every WhatsApp number
+--   cp deploy/seed/staff.example.sql deploy/seed/staff.sql   # git-ignored; fill in every phone number
 --   npx wrangler d1 execute kato-upi --remote --file ../deploy/seed/staff.sql      (from frontend/)
 -- Run deploy/seed/campus.sql first. Safe to re-run: staff are matched by name, their number and areas
 -- are replaced with the ones listed. Rows without a number are skipped. Several staff may share a number.

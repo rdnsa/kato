@@ -1,6 +1,6 @@
 # 7. Everything on Cloudflare: one Worker with D1, R2 and a cron trigger
 
-Status: accepted, supersedes ADRs 1, 2, 3 and 5
+Status: accepted, supersedes ADRs 1, 2, 3 and 5. The WhatsApp parts are superseded by [ADR 8](0008-telegram.md)
 
 ## Context
 

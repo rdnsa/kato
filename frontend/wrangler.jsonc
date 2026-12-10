@@ -26,9 +26,9 @@
   "vars": {
     "PUBLIC_BASE_URL": "https://kato.yvrtz.workers.dev",
     "GEMINI_MODEL": "gemini-3.5-flash",
-    "OPENWA_SESSION": "kato"
+    "TELEGRAM_BOT_USERNAME": "KatoTestingAgentBot"
   },
   // Secrets (`wrangler secret put`): APP_SECRET, GEMINI_API_KEYS, SUPERVISOR_SIGNUP_CODE,
-  // OPENWA_URL, OPENWA_API_KEY, OPENWA_WEBHOOK_SECRET, RESEND_API_KEY, MAIL_FROM.
+  // TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, RESEND_API_KEY, MAIL_FROM.
   "observability": { "enabled": true }
 }

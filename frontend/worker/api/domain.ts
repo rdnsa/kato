@@ -79,7 +79,7 @@ export const STATUS_LABELS: Record<TicketStatus, string> = {
 };
 
 export const ESCALATION_LABELS: Record<EscalationReason, string> = {
-  no_active_pic: "Tidak ada PIC aktif di wilayah ini",
+  no_active_pic: "Tidak ada petugas aktif yang bisa dihubungi lewat Telegram",
   response_timeout: "PIC tidak merespons sebelum batas waktu",
   declined: "PIC menolak tugas",
   ai_unavailable: "Validasi AI tidak tersedia, perlu keputusan supervisor",
@@ -180,13 +180,13 @@ export const DEFAULT_SETTINGS: OperationalSettings = {
   templates: {
     assignment:
       "*Tugas kebersihan baru* ({ticket})\n\n📍 {location}\n⚠️ Masalah: {issues}\n\n*Saran tugas:*\n{task}\n\n" +
-      "Detail tiket: {link}\n\nPilih *Saya Kerjakan* pada polling di bawah dalam {minutes} menit.",
+      "Detail tiket: {link}\n\nKetuk *Saya Kerjakan* di bawah dalam {minutes} menit.",
     accepted:
       "Terima kasih, tugas {ticket} tercatat sedang Anda kerjakan.\n\n📍 {location}\n{task}\n\n" +
       "Setelah selesai, buka tautan ini dan ambil foto bukti langsung dengan kamera:\n{link}",
     escalation:
       "*Eskalasi tiket {ticket}*\n\n📍 {location}\n⚠️ Masalah: {issues}\nAlasan: {reason}\nPIC: {staff} {staff_phone}\n\n" +
-      "Dashboard: {link}\n\nPilih petugas pada polling di bawah untuk meneruskan tugas.",
+      "Dashboard: {link}\n\nKetuk nama petugas di bawah untuk meneruskan tugas.",
   },
 };
 
@@ -420,7 +420,7 @@ export const tickets = {
     return escalateOpen(t, reason, now);
   },
 
-  /** The WhatsApp message went out; the deadline is fixed now so later settings changes do not apply (BR-30). */
+  /** The Telegram message went out; the deadline is fixed now so later settings changes do not apply (BR-30). */
   recordNotified(t: Ticket, a: Assignment, now: string, timeoutMinutes: number) {
     allow(t, ["awaiting_acceptance"]);
     requireCurrent(t, a);
@@ -429,6 +429,15 @@ export const tickets = {
     a.notified_at = now;
     a.deadline_at = minutesAfter(now, timeoutMinutes);
     return event(t, { type: "system" }, { type: "notified", assignment_id: a.id, deadline_at: a.deadline_at }, now);
+  },
+
+  /** The message could not be delivered. Closed as superseded so recaps do not blame the staff member. */
+  undeliverable(t: Ticket, a: Assignment, now: string) {
+    allow(t, ["awaiting_acceptance"]);
+    requireCurrent(t, a);
+    if (a.status !== "pending") throw ruleError("assignment_closed");
+    close(a, "superseded", now);
+    return escalateOpen(t, "no_active_pic", now);
   },
 
   /** FR-09 / BR-19: "Saya Kerjakan" within the deadline. */
