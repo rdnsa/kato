@@ -70,6 +70,7 @@ const start = (chat: number, link: string) =>
 const tap = (chat: number, message: number, option: number) =>
   hook({ callback_query: { id: "cb", data: String(option), message: { message_id: message, chat: { id: chat, type: "private" } } } });
 let geminiAnswer: Record<string, unknown> = {};
+const mailed: string[][] = [];
 
 function stubOutbound() {
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -83,6 +84,12 @@ function stubOutbound() {
       if (blocked.has(body.chat_id)) return Response.json({ ok: false, description: "Forbidden: bot was blocked by the user" }, { status: 403 });
       sent.push({ ...body, method: telegram[1]!, id: ++messageSeq });
       return Response.json({ ok: true, result: { message_id: messageSeq } });
+    }
+    if (url === "https://api.resend.com/emails") {
+      const { to } = JSON.parse(String(init?.body)) as { to: string[] };
+      if (to.includes("ditolak@kato.test")) return new Response("not allowed", { status: 403 });
+      mailed.push(to);
+      return Response.json({ id: "mail" });
     }
     throw new Error(`unexpected fetch ${url}`);
   });
@@ -353,5 +360,23 @@ describe("KATO worker", () => {
     form.set("toilet_id", "not-a-uuid");
     form.set("client_request_id", "6e3b7d2c-4f5a-4b6c-8d7e-9f0a1b2c3d4e");
     expect((await call("POST", "/api/v1/reports", { form })).status).toBe(404);
+  });
+
+  it("mails the recap to each supervisor separately, so a refused address does not block the others", async () => {
+    Object.assign(env, { RESEND_API_KEY: "resend-key", MAIL_FROM: "KATO <kato@kato.test>" });
+    const second = await call("POST", "/api/v1/admin/auth/register", {
+      json: { name: "Dua", email: "ditolak@kato.test", whatsapp: "081234567891", password: "rahasia-panjang", signup_code: "kode-uji" },
+    });
+    expect(second.status).toBe(201);
+    const now = new Date().toISOString();
+    await env.DB.prepare("INSERT INTO jobs (kind, payload, run_at, created_at) VALUES ('send_monthly_report', ?, ?, ?)")
+      .bind(JSON.stringify({ kind: "send_monthly_report", year: 2020, month: 1 }), now, now)
+      .run();
+    await worker.scheduled({} as never, env);
+    const { results } = await env.DB.prepare(
+      "SELECT s.email, j.completed_at IS NOT NULL AS done FROM jobs j JOIN supervisors s ON j.dedupe_key = 'monthly-report:2020-01:' || s.id ORDER BY s.email",
+    ).all();
+    expect(results).toEqual([{ email: "ditolak@kato.test", done: 0 }, { email: "sup@kato.test", done: 1 }]);
+    expect(mailed.every((to) => to.length === 1 && to[0] === "sup@kato.test")).toBe(true);
   });
 });

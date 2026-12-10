@@ -85,7 +85,7 @@ A claimed job is leased for two minutes, so a job cut off mid-run is picked up a
 | `expire_assignment` | Escalates when nobody accepted before the deadline |
 | `notify_escalation` | Telegram connected supervisors with a button per reachable staff member |
 | `send_accepted_message` | Confirms acceptance and sends the proof-upload link |
-| `send_monthly_report` | E-mails the monthly recap with the Excel file, 12 attempts |
+| `send_monthly_report` | Fans out to one job per supervisor, each e-mailing the monthly recap with the Excel file, 12 attempts |
 
 A Telegram or Gemini outage delays work without losing it.
 

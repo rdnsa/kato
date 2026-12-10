@@ -94,7 +94,7 @@ export type Job =
   | { kind: "expire_assignment"; assignment_id: string }
   | { kind: "notify_escalation"; ticket_id: string }
   | { kind: "send_accepted_message"; assignment_id: string }
-  | { kind: "send_monthly_report"; year: number; month: number };
+  | { kind: "send_monthly_report"; year: number; month: number; supervisor_id?: string };
 
 export interface ScheduledJob {
   job: Job;

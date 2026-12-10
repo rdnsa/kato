@@ -100,7 +100,7 @@ Staff who are not connected are skipped. When nobody in an area is connected, th
 2. `npx wrangler secret put RESEND_API_KEY` with a key that can send.
 3. `npx wrangler secret put MAIL_FROM`, for example `KATO <laporan@kato.example.ac.id>`, on the verified domain.
 
-The recap for the previous month goes to every supervisor on the day and hour set in **Pengaturan** (WIB).
+The recap for the previous month goes to every supervisor, each in a separate e-mail, on the day and hour set in **Pengaturan** (WIB).
 
 ## 8. Own domain (optional)
 

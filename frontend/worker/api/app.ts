@@ -1020,23 +1020,32 @@ export class App {
     });
   }
 
-  private async sendMonthlyReport(year: number, month: number) {
-    const recipients = (await this.db.supervisors()).map((s) => s.email);
-    if (!recipients.length) {
-      console.warn(`monthly report ${year}-${month} skipped: no supervisor registered`);
+  /** Without a supervisor it fans out to one job each, so an address Resend refuses does not block the others. */
+  private async sendMonthlyReport(year: number, month: number, supervisorId?: string) {
+    const period = `${year}-${String(month).padStart(2, "0")}`;
+    if (!supervisorId) {
+      for (const { id } of await this.db.supervisors()) {
+        await this.db.enqueue({
+          job: { kind: "send_monthly_report", year, month, supervisor_id: id },
+          run_at: this.now(),
+          max_attempts: 12,
+          dedupe_key: `monthly-report:${period}:${id}`,
+        });
+      }
       return;
     }
-    const mm = String(month).padStart(2, "0");
-    const recap = await this.recap("month", `${year}-${mm}-01`);
+    const supervisor = await this.db.supervisor(supervisorId);
+    if (!supervisor) return;
+    const recap = await this.recap("month", `${period}-01`);
     const title = `Rekap Bulanan KATO ${MONTHS[month - 1]} ${year}`;
     await sendEmail(this.env, {
-      to: recipients,
+      to: [supervisor.email],
       subject: title,
       html: monthlyEmailHtml(title, recap, this.link("/admin/rekap")),
-      attachments: [{ filename: `rekap-kato-${year}-${mm}.xlsx`, content: recapWorkbook(recap) }],
-      idempotencyKey: `monthly-report-${year}-${mm}`,
+      attachments: [{ filename: `rekap-kato-${period}.xlsx`, content: recapWorkbook(recap) }],
+      idempotencyKey: `monthly-report-${period}-${supervisor.id}`,
     });
-    console.log(`monthly report ${year}-${mm} e-mailed`);
+    console.log(`monthly report ${period} e-mailed`);
   }
 
   // Jobs ---------------------------------------------------------------------------------
@@ -1054,7 +1063,7 @@ export class App {
       case "send_accepted_message":
         return this.sendAcceptedMessage(job.assignment_id);
       case "send_monthly_report":
-        return this.sendMonthlyReport(job.year, job.month);
+        return this.sendMonthlyReport(job.year, job.month, job.supervisor_id);
     }
   }
 
