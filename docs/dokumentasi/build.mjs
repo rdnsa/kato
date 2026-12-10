@@ -1,4 +1,4 @@
-// Builds dokumentasi-kato.html (served at /docs), the PDFs, and the BPMN and SVG files. Run: node build.mjs
+// Builds dokumentasi-kato.html (served at /docs), the PDFs, and the BPMN, SVG and PNG files. Run: node build.mjs
 // Needs google-chrome and internet access (Mermaid and the Inter font are fetched at build time).
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -48,14 +48,29 @@ const standalone = (s) => {
   const attrs = tag.slice(4, -1).replace(/ (xmlns|width|height)="[^"]*"/g, "").replace("system-ui", "Arial");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.ceil(w)}" height="${Math.ceil(h)}"${attrs}><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff"/>${s.slice(tag.length)}`;
 };
-for (const dir of ["bpmn", "svg", "pdf"]) { rmSync(dir, { recursive: true, force: true }); mkdirSync(dir); }
+// Screenshots at 2x so the PNGs stay sharp in Word and slides.
+const png = (name, w, h, content) => {
+  const file = `png/${name}.png`;
+  chrome("--hide-scrollbars", "--force-device-scale-factor=2", `--window-size=${w},${h}`, `--screenshot=${file}`, page("png.html", `<!doctype html><meta charset="utf-8">${FONT}<style>body{margin:0}svg,img{display:block}</style>${content}`));
+  const head = readFileSync(file);
+  if (head.readUInt32BE(16) !== w * 2 || head.readUInt32BE(20) !== h * 2) throw new Error(`Ukuran ${file} salah`);
+  return file;
+};
+for (const dir of ["bpmn", "svg", "png", "pdf"]) { rmSync(dir, { recursive: true, force: true }); mkdirSync(dir); }
 for (const [name, d] of Object.entries(bpmn)) writeFileSync(`bpmn/${name}.bpmn`, d.xml);
 body = body.replace(/(<figure class="(?:wide)?"><div class="scroll sheet">)(<svg[\s\S]*?<\/svg>)(<\/div><figcaption>Gambar (\d+)\. ([^.,:]+)[^<]*<\/figcaption>)/g, (_, open, svg, close, no, title) => {
   const process = svg.match(/<marker id="a-([\w-]+)"/)?.[1];
   const isBpmn = process in bpmn;
   const file = isBpmn ? `bpmn/${process}.svg` : `svg/${no.padStart(2, "0")}-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/-$/, "")}.svg`;
-  writeFileSync(file, standalone(svg));
-  return `${open}${svg}${close}<p class="unduh"><a href="${file}" target="_blank">Buka ukuran penuh</a><a href="${file}" download>Unduh SVG</a>${isBpmn ? `<a href="bpmn/${process}.bpmn" download>Unduh BPMN</a>` : ""}</p>`;
+  const alone = standalone(svg);
+  writeFileSync(file, alone);
+  const [, w, h] = alone.match(/width="(\d+)" height="(\d+)"/).map(Number);
+  const image = png(file.match(/([^/]+)\.svg$/)[1], w, h, alone);
+  return `${open}${svg}${close}<p class="unduh"><a href="${file}" target="_blank">Buka ukuran penuh</a><a href="${file}" download>Unduh SVG</a><a href="${image}" download>Unduh PNG</a>${isBpmn ? `<a href="bpmn/${process}.bpmn" download>Unduh BPMN</a>` : ""}</p>`;
+});
+body = body.replace(/(<figure class="shot"><img src="([^"]+)" alt="([^"]+)"[^>]*>.*?<\/figcaption>)/g, (_, shot, src, alt) => {
+  const image = png(`layar-${alt.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, 393, 780, `<img src="${src}" width="393" height="780">`);
+  return `${shot}<p class="unduh"><a href="${image}" download aria-label="Unduh PNG ${alt}">Unduh PNG</a></p>`;
 });
 
 const css = `
@@ -91,7 +106,7 @@ h2,h3,h4{break-after:avoid}tr,figure,.shot{break-inside:avoid}thead{display:tabl
 figure.wide,.lebar{page:lebar;margin:0}.lebar h3{margin-top:0}figure.wide .sheet{border:0;padding:0}figure.wide .sheet svg{width:100%;max-height:160mm;min-width:0!important}.lebar figure.wide .sheet svg{max-height:150mm}.lebar:has(h2) figure.wide .sheet svg{max-height:125mm}figure:not(.wide) .sheet svg{max-height:215mm;width:auto;min-width:0!important}.shots{grid-template-columns:repeat(4,1fr);gap:10px}}
 `;
 const pdfs = [["Dokumentasi lengkap", "dokumentasi-kato.pdf", "#prd"], ...chapters.map((c, i) => [c.title, `pdf/${i + 1}-${c.id}.pdf`, `#${c.id}`])];
-const downloads = () => `<section id="unduhan"><h2>Lihat dan unduh</h2><p>Baca langsung di halaman ini, atau unduh PDF-nya. Setiap diagram juga dapat diunduh sebagai SVG dari bawah gambarnya.</p><div class="scroll"><table><thead><tr><th>Dokumen</th><th>Berkas</th></tr></thead><tbody>${pdfs
+const downloads = () => `<section id="unduhan"><h2>Lihat dan unduh</h2><p>Baca langsung di halaman ini, atau unduh PDF-nya. Setiap diagram juga dapat diunduh sebagai SVG atau PNG dari bawah gambarnya.</p><div class="scroll"><table><thead><tr><th>Dokumen</th><th>Berkas</th></tr></thead><tbody>${pdfs
   .map(([title, file, anchor]) => `<tr><td><a class="judul" href="${anchor}">${title}</a></td><td><p class="unduh"><a href="${file}" target="_blank" aria-label="Lihat PDF ${title}">Lihat PDF</a><a href="${file}" download aria-label="Unduh PDF ${title}">Unduh (${(statSync(file).size / 1e6).toFixed(1).replace(".", ",")} MB)</a></p></td></tr>`)
   .join("")}</tbody></table></div></section>`;
 const html = (top = "", content = body) => `<title>Dokumentasi KATO</title>
@@ -112,6 +127,6 @@ const site = full(html(downloads()));
 writeFileSync("dokumentasi-kato.html", site);
 // The Artifact host adds its own document skeleton and cannot serve the download files.
 if (process.argv[2]) writeFileSync(process.argv[2], html("", body.replace(/<p class="unduh">.*?<\/p>/g, "")));
-for (const [, f] of site.matchAll(/href="((?:bpmn|svg|pdf)\/[^"]+)"/g)) if (!existsSync(f)) throw new Error(`Berkas unduhan tidak ada: ${f}`);
+for (const [, f] of site.matchAll(/href="((?:bpmn|svg|png|pdf)\/[^"]+)"/g)) if (!existsSync(f)) throw new Error(`Berkas unduhan tidak ada: ${f}`);
 rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
 console.log(`HTML ${Math.round(site.length / 1024)} KB, ${svgs.length} diagram Mermaid, ${Object.keys(bpmn).length} file BPMN`);

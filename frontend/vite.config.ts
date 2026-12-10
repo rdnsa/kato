@@ -17,7 +17,7 @@ export default defineConfig({
         const from = `${import.meta.dirname}/../docs/dokumentasi`;
         const to = `${import.meta.dirname}/dist/docs`;
         cpSync(`${from}/dokumentasi-kato.html`, `${to}/index.html`);
-        for (const path of ["dokumentasi-kato.pdf", "bpmn", "svg", "pdf"]) cpSync(`${from}/${path}`, `${to}/${path}`, { recursive: true });
+        for (const path of ["dokumentasi-kato.pdf", "bpmn", "svg", "png", "pdf"]) cpSync(`${from}/${path}`, `${to}/${path}`, { recursive: true });
       },
     },
   ],
