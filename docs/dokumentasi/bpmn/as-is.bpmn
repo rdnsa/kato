@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="defs_as-is" targetNamespace="http://kato.local/bpmn">
+<collaboration id="collab"><participant id="pool" name="Proses kebersihan toilet saat ini (as-is)" processRef="process"/></collaboration>
+<process id="process" isExecutable="false">
+<laneSet id="lanes"><lane id="lane0" name="Pengguna toilet"><flowNodeRef>p0</flowNodeRef><flowNodeRef>p1</flowNodeRef><flowNodeRef>p2</flowNodeRef><flowNodeRef>p3</flowNodeRef><flowNodeRef>p4</flowNodeRef><flowNodeRef>p5</flowNodeRef></lane><lane id="lane1" name="Petugas"><flowNodeRef>c0</flowNodeRef><flowNodeRef>c1</flowNodeRef><flowNodeRef>c2</flowNodeRef><flowNodeRef>c3</flowNodeRef></lane><lane id="lane2" name="Manajemen"><flowNodeRef>m1</flowNodeRef><flowNodeRef>m2</flowNodeRef><flowNodeRef>m3</flowNodeRef><flowNodeRef>r0</flowNodeRef><flowNodeRef>r1</flowNodeRef><flowNodeRef>r2</flowNodeRef><flowNodeRef>r3</flowNodeRef><flowNodeRef>r4</flowNodeRef><flowNodeRef>r5</flowNodeRef></lane></laneSet>
+<startEvent id="p0" name="Mulai"><outgoing>f0</outgoing></startEvent>
+<manualTask id="p1" name="Memakai toilet"><incoming>f0</incoming><outgoing>f1</outgoing></manualTask>
+<manualTask id="p2" name="Menemukan toilet kotor atau rusak"><incoming>f1</incoming><outgoing>f2</outgoing></manualTask>
+<manualTask id="p3" name="Tidak tahu harus melapor ke siapa"><incoming>f2</incoming><outgoing>f3</outgoing></manualTask>
+<manualTask id="p4" name="Membiarkan kondisi toilet"><incoming>f3</incoming><outgoing>f4</outgoing></manualTask>
+<endEvent id="p5" name="Tidak tercatat"><incoming>f4</incoming></endEvent>
+<startEvent id="c0" name="3 kali sehari"><outgoing>f5</outgoing><timerEventDefinition/></startEvent>
+<manualTask id="c1" name="Membersihkan toilet sesuai jadwal"><incoming>f5</incoming><outgoing>f6</outgoing></manualTask>
+<manualTask id="c2" name="Mengisi checklist kertas"><incoming>f6</incoming><outgoing>f7</outgoing></manualTask>
+<manualTask id="c3" name="Mengumpulkan checklist"><incoming>f7</incoming><outgoing>f8</outgoing></manualTask>
+<manualTask id="m1" name="Merekap checklist setiap bulan"><incoming>f8</incoming><outgoing>f9</outgoing></manualTask>
+<manualTask id="m2" name="Mengevaluasi kinerja dari rekap"><incoming>f9</incoming><outgoing>f10</outgoing></manualTask>
+<endEvent id="m3" name="Selesai"><incoming>f10</incoming></endEvent>
+<startEvent id="r0" name="Inisiatif manajemen"><outgoing>f11</outgoing></startEvent>
+<manualTask id="r1" name="Mengecek toilet secara acak"><incoming>f11</incoming><outgoing>f12</outgoing></manualTask>
+<exclusiveGateway id="r2" name="Bersih?"><incoming>f12</incoming><outgoing>f13</outgoing><outgoing>f15</outgoing></exclusiveGateway>
+<manualTask id="r3" name="Menegur petugas secara lisan"><incoming>f13</incoming><outgoing>f14</outgoing></manualTask>
+<endEvent id="r4" name="Teguran tidak tercatat"><incoming>f14</incoming></endEvent>
+<endEvent id="r5" name="Selesai"><incoming>f15</incoming></endEvent>
+<sequenceFlow id="f0" sourceRef="p0" targetRef="p1"/>
+<sequenceFlow id="f1" sourceRef="p1" targetRef="p2"/>
+<sequenceFlow id="f2" sourceRef="p2" targetRef="p3"/>
+<sequenceFlow id="f3" sourceRef="p3" targetRef="p4"/>
+<sequenceFlow id="f4" sourceRef="p4" targetRef="p5"/>
+<sequenceFlow id="f5" sourceRef="c0" targetRef="c1"/>
+<sequenceFlow id="f6" sourceRef="c1" targetRef="c2"/>
+<sequenceFlow id="f7" sourceRef="c2" targetRef="c3"/>
+<sequenceFlow id="f8" sourceRef="c3" targetRef="m1"/>
+<sequenceFlow id="f9" sourceRef="m1" targetRef="m2"/>
+<sequenceFlow id="f10" sourceRef="m2" targetRef="m3"/>
+<sequenceFlow id="f11" sourceRef="r0" targetRef="r1"/>
+<sequenceFlow id="f12" sourceRef="r1" targetRef="r2"/>
+<sequenceFlow id="f13" sourceRef="r2" targetRef="r3" name="Tidak"/>
+<sequenceFlow id="f14" sourceRef="r3" targetRef="r4"/>
+<sequenceFlow id="f15" sourceRef="r2" targetRef="r5" name="Ya"/>
+</process>
+<bpmndi:BPMNDiagram id="diagram"><bpmndi:BPMNPlane id="plane" bpmnElement="collab">
+<bpmndi:BPMNShape id="pool_di" bpmnElement="pool" isHorizontal="true"><dc:Bounds x="-30" y="0" width="990" height="570"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="lane0_di" bpmnElement="lane0" isHorizontal="true"><dc:Bounds x="0" y="0" width="960" height="130"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="lane1_di" bpmnElement="lane1" isHorizontal="true"><dc:Bounds x="0" y="130" width="960" height="130"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="lane2_di" bpmnElement="lane2" isHorizontal="true"><dc:Bounds x="0" y="260" width="960" height="310"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="p0_di" bpmnElement="p0"><dc:Bounds x="67" y="42" width="36" height="36"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="p1_di" bpmnElement="p1"><dc:Bounds x="145" y="28" width="130" height="64"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="p2_di" bpmnElement="p2"><dc:Bounds x="315" y="28" width="130" height="64"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="p3_di" bpmnElement="p3"><dc:Bounds x="485" y="28" width="130" height="64"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="p4_di" bpmnElement="p4"><dc:Bounds x="655" y="28" width="130" height="64"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="p5_di" bpmnElement="p5"><dc:Bounds x="852" y="42" width="36" height="36"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="c0_di" bpmnElement="c0"><dc:Bounds x="67" y="172" width="36" height="36"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="c1_di" bpmnElement="c1"><dc:Bounds x="145" y="158" width="130" height="64"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="c2_di" bpmnElement="c2"><dc:Bounds x="315" y="158" width="130" height="64"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="c3_di" bpmnElement="c3"><dc:Bounds x="485" y="158" width="130" height="64"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="m1_di" bpmnElement="m1"><dc:Bounds x="485" y="283" width="130" height="64"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="m2_di" bpmnElement="m2"><dc:Bounds x="655" y="283" width="130" height="64"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="m3_di" bpmnElement="m3"><dc:Bounds x="852" y="297" width="36" height="36"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="r0_di" bpmnElement="r0"><dc:Bounds x="67" y="412" width="36" height="36"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="r1_di" bpmnElement="r1"><dc:Bounds x="145" y="398" width="130" height="64"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="r2_di" bpmnElement="r2" isMarkerVisible="true"><dc:Bounds x="355" y="405" width="50" height="50"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="r3_di" bpmnElement="r3"><dc:Bounds x="485" y="398" width="130" height="64"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="r4_di" bpmnElement="r4"><dc:Bounds x="702" y="412" width="36" height="36"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="r5_di" bpmnElement="r5"><dc:Bounds x="362" y="497" width="36" height="36"/></bpmndi:BPMNShape>
+<bpmndi:BPMNEdge id="f0_di" bpmnElement="f0"><di:waypoint x="103" y="60"/><di:waypoint x="145" y="60"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="f1_di" bpmnElement="f1"><di:waypoint x="275" y="60"/><di:waypoint x="315" y="60"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="f2_di" bpmnElement="f2"><di:waypoint x="445" y="60"/><di:waypoint x="485" y="60"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="f3_di" bpmnElement="f3"><di:waypoint x="615" y="60"/><di:waypoint x="655" y="60"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="f4_di" bpmnElement="f4"><di:waypoint x="785" y="60"/><di:waypoint x="852" y="60"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="f5_di" bpmnElement="f5"><di:waypoint x="103" y="190"/><di:waypoint x="145" y="190"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="f6_di" bpmnElement="f6"><di:waypoint x="275" y="190"/><di:waypoint x="315" y="190"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="f7_di" bpmnElement="f7"><di:waypoint x="445" y="190"/><di:waypoint x="485" y="190"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="f8_di" bpmnElement="f8"><di:waypoint x="550" y="222"/><di:waypoint x="550" y="283"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="f9_di" bpmnElement="f9"><di:waypoint x="615" y="315"/><di:waypoint x="655" y="315"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="f10_di" bpmnElement="f10"><di:waypoint x="785" y="315"/><di:waypoint x="852" y="315"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="f11_di" bpmnElement="f11"><di:waypoint x="103" y="430"/><di:waypoint x="145" y="430"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="f12_di" bpmnElement="f12"><di:waypoint x="275" y="430"/><di:waypoint x="355" y="430"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="f13_di" bpmnElement="f13"><di:waypoint x="405" y="430"/><di:waypoint x="485" y="430"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="f14_di" bpmnElement="f14"><di:waypoint x="615" y="430"/><di:waypoint x="702" y="430"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="f15_di" bpmnElement="f15"><di:waypoint x="380" y="455"/><di:waypoint x="380" y="497"/></bpmndi:BPMNEdge>
+</bpmndi:BPMNPlane></bpmndi:BPMNDiagram></definitions>
