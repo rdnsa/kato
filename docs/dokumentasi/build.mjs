@@ -61,6 +61,7 @@ const png = (name, w, h, content) => {
 for (const dir of ["bpmn", "svg", "png", "pdf"]) { rmSync(dir, { recursive: true, force: true }); mkdirSync(dir); }
 for (const [name, d] of Object.entries(bpmn)) writeFileSync(`bpmn/${name}.bpmn`, d.xml);
 const images = [];
+const direct = (g, cls = "") => g.files.map(([kind, file]) => `<a class="${cls}" href="${file}" download aria-label="Unduh ${g.title}, ${kind}">${cls ? "" : "Unduh "}${kind}</a>`).join("");
 // Opens the preview dialog; without JavaScript it opens the file in a new tab.
 const view = (g, label, cls = "") => `<a class="lihat ${cls}" href="${g.thumb}" target="_blank" data-title="${g.title}" data-anchor="${g.anchor}" data-files="${g.files.flat().join("|")}"${label === "Lihat" ? ` aria-label="Lihat ${g.title}"` : ""}>${label}</a>`;
 body = body.replace(/(<figure class="(?:wide)?")(><div class="scroll sheet">)(<svg[\s\S]*?<\/svg>)(<\/div><figcaption>Gambar (\d+)\. ([^.,:]+)[^<]*<\/figcaption>)/g, (_, figure, sheet, svg, close, no, title) => {
@@ -73,13 +74,13 @@ body = body.replace(/(<figure class="(?:wide)?")(><div class="scroll sheet">)(<s
   const image = png(file.match(/([^/]+)\.svg$/)[1], w, h, alone);
   const g = { title: close.match(/Gambar \d+\. (.+?)\.(?: |<)/)[1], anchor: `#gambar-${no}`, thumb: file, files: [["SVG", file], ["PNG", image], ...(isBpmn ? [["BPMN", `bpmn/${process}.bpmn`]] : [])] };
   images.push(g);
-  return `${figure} id="gambar-${no}"${sheet}${svg}${close}<p class="unduh">${view(g, "Lihat dan unduh")}</p>`;
+  return `${figure} id="gambar-${no}"${sheet}${svg}${close}<p class="unduh">${view(g, "Lihat")}${direct(g)}</p>`;
 });
 body = body.replace(/(<figure class="shot"><img src="([^"]+)" alt="([^"]+)"[^>]*>.*?<\/figcaption>)/g, (_, shot, src, alt) => {
   const image = png(`layar-${alt.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, 393, 780, `<img src="${src}" width="393" height="780">`);
   const g = { title: `Layar: ${alt}`, anchor: "#panduan", thumb: image, files: [["PNG", image]] };
   images.push(g);
-  return `${shot}<p class="unduh">${view(g, "Lihat dan unduh")}</p>`;
+  return `${shot}<p class="unduh">${view(g, "Lihat")}${direct(g)}</p>`;
 });
 
 const css = `
@@ -102,8 +103,8 @@ code{font:.9em ui-monospace,monospace;overflow-wrap:anywhere}.code{background:va
 .scroll{overflow-x:auto;background:var(--page);border:1px solid var(--line);border-radius:12px;margin:12px 0 20px}
 table{border-collapse:collapse;width:100%;min-width:560px;font-size:15px;line-height:1.5}th,td{text-align:left;vertical-align:top;padding:10px 14px;border-bottom:1px solid var(--line)}tr:last-child td{border-bottom:0}th{font-weight:600;background:var(--tint)}td:first-child{font-weight:500}
 .id{white-space:nowrap}.st{font-weight:600;white-space:nowrap}.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
-.unduh{display:flex;flex-wrap:wrap;gap:0 20px;max-width:none;margin:0}.unduh a,.judul{display:inline-flex;align-items:center;min-height:44px;color:var(--primary);font-size:15px;font-weight:500}#unduhan table{min-width:0}#unduhan td{vertical-align:middle;padding-block:4px}.berkas img{flex:none;width:120px;height:72px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:6px;margin:6px 14px 6px 0}.berkas td:nth-child(2){color:var(--muted);font-size:14px}.berkas td:last-child{width:1%}
-.tombol{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:8px;background:var(--page);color:var(--ink);font:500 15px/1.2 Inter,system-ui,sans-serif;text-decoration:none;cursor:pointer}.tombol:hover{border-color:var(--primary)}.tombol[hidden]{display:none}.tombol:focus-visible{outline:2px solid var(--primary);outline-offset:2px}.utama{background:#0069c8;border-color:#0069c8;color:#fff}
+.unduh{display:flex;flex-wrap:wrap;gap:0 20px;max-width:none;margin:0}.unduh a,.judul{display:inline-flex;align-items:center;min-height:44px;color:var(--primary);font-size:15px;font-weight:500}#unduhan table{min-width:0}#unduhan td{vertical-align:middle;padding-block:4px}.berkas img{flex:none;width:120px;height:72px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:6px;margin:6px 14px 6px 0}.berkas td:nth-child(n+2){width:1%;white-space:nowrap}.berkas th{white-space:nowrap}
+.langsung{display:flex;gap:8px}.tombol{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:8px;background:var(--page);color:var(--ink);font:500 15px/1.2 Inter,system-ui,sans-serif;text-decoration:none;cursor:pointer}.tombol:hover{border-color:var(--primary)}.tombol[hidden]{display:none}.tombol:focus-visible{outline:2px solid var(--primary);outline-offset:2px}.utama{background:#0069c8;border-color:#0069c8;color:#fff}
 dialog{width:min(1200px,calc(100vw - 24px));height:calc(100dvh - 24px);max-width:none;max-height:none;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--page);color:var(--ink)}dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:rgb(0 0 0/.6)}html:has(dialog[open]){overflow:hidden}
 .atas,.bawah{display:flex;align-items:center;gap:8px;padding:12px 16px}.atas{justify-content:space-between}.atas h2{font-size:18px;margin:0}.bawah{flex-wrap:wrap}#unduh{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
 .isi{flex:1;min-height:0;overflow:auto;background:#fff;color:#111;border-block:1px solid var(--line)}.isi img{display:block;width:100%;height:100%;object-fit:contain}.isi.besar img{width:auto;height:auto;max-width:none;margin:auto}.isi iframe{display:block;width:100%;height:100%;border:0}.isi p{padding:24px 16px}
@@ -113,7 +114,7 @@ figure{scroll-margin-top:64px}
 figure{margin:16px 0 28px}figcaption{font-size:14px;color:var(--muted);max-width:80ch}.sheet{background:#fff;color:#111;padding:16px;margin:0 0 8px}.sheet svg{display:block;margin:auto;max-width:100%;height:auto}.sheet:has(svg[viewBox]) svg{min-width:min(100%,900px)}
 .shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px;margin:20px 0}.shot{margin:0}.shot img{width:100%;max-width:280px;height:auto;border:1px solid var(--line);border-radius:12px;display:block;margin-bottom:8px}
 .uat td:nth-child(n+5){min-width:90px}footer{padding-block:40px;color:var(--muted);font-size:14px}
-@media(max-width:700px){.berkas td:nth-child(2),.berkas th:nth-child(2){display:none}.berkas .judul:has(img){flex-direction:column;align-items:flex-start;padding-bottom:8px}.berkas img{margin-bottom:4px}#unduh{margin-left:0}.sheet svg{max-width:none!important}.wide .sheet svg{width:1000px}.shots{grid-template-columns:1fr 1fr;gap:16px}}
+@media(max-width:700px){.berkas thead{display:none}.berkas,.berkas tbody{display:block}.berkas tr{display:flex;flex-wrap:wrap;gap:0 8px;padding:8px 12px;border-bottom:1px solid var(--line)}#unduhan .berkas td{border:0;padding:4px 0}#unduhan .berkas td:nth-child(n+2){width:auto}.berkas td:first-child{flex:0 0 100%}.berkas .tombol{padding:0 12px}.berkas .judul:has(img){flex-direction:column;align-items:flex-start;padding-bottom:8px}.berkas img{margin-bottom:4px}#unduh{margin-left:0}.sheet svg{max-width:none!important}.wide .sheet svg{width:1000px}.shots{grid-template-columns:1fr 1fr;gap:16px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 @page{size:A4;margin:16mm 14mm}@page lebar{size:A4 landscape;margin:12mm}
 @media print{.unduh,#unduhan{display:none}body{background:#fff;font-size:10.5pt}nav{position:static;border:0}nav div{flex-direction:column;padding:0}nav a{padding:3px 0;min-height:0}header,main,footer{max-width:none;padding-inline:0}section{break-before:page;padding-top:0}
@@ -123,10 +124,10 @@ figure.wide,.lebar{page:lebar;margin:0}#testcase{page:lebar}.kasus table{min-wid
 const pdfs = [["Dokumentasi lengkap", "dokumentasi-kato.pdf", "#prd"], ...chapters.map((c, i) => [c.title, `pdf/${i + 1}-${c.id}.pdf`, `#${c.id}`])];
 const EXCEL = "pdf/8-testcase.xlsx";
 const size = (file) => `${(statSync(file).size / 1e6).toFixed(1).replace(".", ",")} MB`;
-const rows = (list, label) => `<div class="scroll"><table class="berkas"><thead><tr><th>${label}</th><th>Format</th><th>Pratinjau</th></tr></thead><tbody>${list
-  .map((g) => `<tr><td>${view(g, `${g.thumb.endsWith(".pdf") ? "" : `<img src="${g.thumb}" alt="" width="120" height="72" loading="lazy">`}${g.title}`, "judul")}</td><td>${g.files.map(([kind]) => kind).join(", ")}</td><td>${view(g, "Lihat", "tombol")}</td></tr>`)
+const rows = (list, label) => `<div class="scroll"><table class="berkas"><thead><tr><th>${label}</th><th>Pratinjau</th><th>Unduh langsung</th></tr></thead><tbody>${list
+  .map((g) => `<tr><td>${view(g, `${g.thumb.endsWith(".pdf") ? "" : `<img src="${g.thumb}" alt="" width="120" height="72" loading="lazy">`}${g.title}`, "judul")}</td><td>${view(g, "Lihat", "tombol")}</td><td><div class="langsung">${direct(g, "tombol")}</div></td></tr>`)
   .join("")}</tbody></table></div>`;
-const downloads = () => `<section id="unduhan"><h2>Lihat dan unduh</h2><p>Tekan Lihat untuk membuka pratinjau. Tombol unduh ada di dalamnya.</p><h3>Dokumen</h3>${rows(pdfs.map(([title, file, anchor]) => ({ title, anchor, thumb: file, files: [[`PDF (${size(file)})`, file], ...(anchor === "#testcase" ? [["Excel", EXCEL]] : [])] })), "Dokumen")}<h3>Gambar</h3><p>Pilih PNG untuk Word dan PowerPoint, SVG untuk Figma dan cetak besar, atau BPMN untuk mengedit alurnya di bpmn.io.</p>${rows(images, "Gambar")}</section>
+const downloads = () => `<section id="unduhan"><h2>Lihat dan unduh</h2><p>Tekan Lihat untuk membuka pratinjau, atau tekan nama format (misalnya PDF) untuk langsung mengunduh.</p><h3>Dokumen</h3>${rows(pdfs.map(([title, file, anchor]) => ({ title, anchor, thumb: file, files: [[`PDF (${size(file)})`, file], ...(anchor === "#testcase" ? [["Excel", EXCEL]] : [])] })), "Dokumen")}<h3>Gambar</h3><p>Pilih PNG untuk Word dan PowerPoint, SVG untuk Figma dan cetak besar, atau BPMN untuk mengedit alurnya di bpmn.io.</p>${rows(images, "Gambar")}</section>
 <dialog id="pratinjau" aria-labelledby="pratinjau-judul"><div class="atas"><h2 id="pratinjau-judul"></h2><button type="button" class="tombol" id="tutup">Tutup</button></div><div class="isi" tabindex="0" aria-label="Isi pratinjau"></div><div class="bawah"><button type="button" class="tombol" id="zoom">Perbesar</button><a class="tombol" id="baca">Baca di halaman</a><span id="unduh"></span></div></dialog>
 <script>
 const dialog = document.getElementById("pratinjau"), isi = dialog.querySelector(".isi"), zoom = document.getElementById("zoom"), baca = document.getElementById("baca");
