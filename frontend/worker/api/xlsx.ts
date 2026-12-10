@@ -9,6 +9,8 @@ export interface Sheet {
   name: string;
   headers: string[];
   rows: Cell[][];
+  /** Wraps long text in body cells, aligned to the top. */
+  wrap?: boolean;
 }
 
 const encoder = new TextEncoder();
@@ -32,7 +34,7 @@ function sheetXml(sheet: Sheet) {
       const cells = row
         .map((cell, c) => {
           const ref = `${columnName(c)}${r + 1}`;
-          const style = r === 0 ? ' s="1"' : "";
+          const style = r === 0 ? ' s="1"' : sheet.wrap ? ' s="2"' : "";
           if (cell === null || cell === "") return "";
           if (typeof cell === "number") return `<c r="${ref}"${style}><v>${cell}</v></c>`;
           return `<c r="${ref}" t="inlineStr"${style}><is><t xml:space="preserve">${escapeXml(cell)}</t></is></c>`;
@@ -91,7 +93,7 @@ export function workbook(sheets: Sheet[]): Uint8Array {
         '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
         '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
         '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-        '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>' +
+        '<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs>' +
         "</styleSheet>",
     ],
     ...sheets.map((s, i): [string, string] => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(s)]),

@@ -379,4 +379,138 @@ describe("KATO worker", () => {
     expect(results).toEqual([{ email: "ditolak@kato.test", done: 0 }, { email: "sup@kato.test", done: 1 }]);
     expect(mailed.every((to) => to.length === 1 && to[0] === "sup@kato.test")).toBe(true);
   });
+
+  const submit = async (fields: Record<string, string> = {}, photo: Uint8Array | null = fakeJpeg(Math.floor(Math.random() * 60_000) + 100), token = qrToken) => {
+    const form = new FormData();
+    const defaults = { description: "Lantai kotor dan bau sejak tadi pagi", device_id: crypto.randomUUID(), client_request_id: crypto.randomUUID() };
+    for (const [name, value] of Object.entries({ ...defaults, ...fields })) form.set(name, value);
+    if (photo) form.set("photo", new File([photo as Uint8Array<ArrayBuffer>], "foto.jpg"));
+    const response = await call("POST", `/api/v1/toilets/${token}/reports`, { form });
+    return { ...(await json<{ ticket_number: string; error?: { field?: string; message: string } }>(response)), status: response.status };
+  };
+  const asAdmin = (method: string, path: string, body?: unknown) => call(method, `/api/v1/admin/${path}`, { headers: { cookie }, json: body });
+  const ticketId = async (number: string) =>
+    (await json<{ items: { id: string; number: string }[] }>(await asAdmin("GET", "tickets?per_page=100"))).items.find((t) => t.number === number)!.id;
+  const valid = { relevant: true, reason: "Kotor.", duplicate_of: null, categories: ["dirty_floor"], task_suggestion: "Pel lantai." };
+
+  it("refuses incomplete reports and more than five per device per hour", async () => {
+    geminiAnswer = valid;
+    expect(await submit({ description: "Kotor" })).toMatchObject({ status: 422, error: { field: "description", message: "Minimal 15 karakter" } });
+    expect(await submit({}, null)).toMatchObject({ status: 422, error: { field: "photo" } });
+    expect(await submit({}, new Uint8Array([0x89, 0x50, 0x4e, 0x47]))).toMatchObject({ status: 422, error: { message: "Format foto tidak didukung, kirim foto JPEG" } });
+    const device_id = crypto.randomUUID();
+    for (let i = 0; i < 5; i++) expect((await submit({ device_id })).status).toBe(201);
+    expect((await submit({ device_id })).status).toBe(429);
+  });
+
+  it("rejects irrelevant reports with a reason and links duplicates to the first ticket", async () => {
+    geminiAnswer = { ...valid, relevant: false, reason: "Foto bukan toilet." };
+    const { ticket_number: rejected } = await submit();
+    expect(await json(await call("GET", `/api/v1/reports/${rejected}`))).toMatchObject({ status: "rejected", rejection_reason: "Foto bukan toilet." });
+
+    geminiAnswer = valid;
+    const { ticket_number: parent } = await submit();
+    geminiAnswer = { ...valid, duplicate_of: parent };
+    const before = messages().length;
+    const { ticket_number: duplicate } = await submit();
+    expect(await json(await call("GET", `/api/v1/reports/${duplicate}`))).toMatchObject({ status: "duplicate", parent_number: parent });
+    expect(messages()).toHaveLength(before);
+  });
+
+  it("shares tasks between staff and needs an accepted task before proof", async () => {
+    geminiAnswer = valid;
+    const people = await staffList();
+    await start(111, people.find((s) => s.name === "Sri")!.telegram_link);
+    await start(222, people.find((s) => s.name === "Miranda")!.telegram_link);
+    await env.DB.prepare("UPDATE assignments SET status = 'superseded' WHERE status IN ('pending', 'notified', 'accepted')").run();
+    const before = sent.length;
+    await submit();
+    await submit();
+    const tasks = messages(before).filter((m) => buttons(m).length === 2);
+    expect(tasks.map((m) => m.chat_id).sort()).toEqual(["111", "222"]);
+
+    const form = new FormData();
+    form.set("photo", new File([fakeJpeg(50)], "bukti.jpg"));
+    const early = await call("POST", `/api/v1/tasks/${/\/t\/([^\s]+)/.exec(tasks[0]!.text)![1]}/proof`, { form });
+    expect(early.status).toBe(409);
+  });
+
+  it("escalates after the deadline and reassigns from the dashboard", async () => {
+    geminiAnswer = valid;
+    const before = sent.length;
+    const { ticket_number } = await submit();
+    const first = messages(before).find((m) => buttons(m).length === 2)!;
+    const id = await ticketId(ticket_number);
+    const past = new Date(Date.now() - 1000).toISOString();
+    await env.DB.prepare("UPDATE assignments SET deadline_at = ? WHERE ticket_id = ?").bind(past, id).run();
+    await env.DB.prepare("UPDATE jobs SET run_at = ? WHERE kind = 'expire_assignment' AND completed_at IS NULL AND json_extract(payload, '$.assignment_id') IN (SELECT id FROM assignments WHERE ticket_id = ?)").bind(past, id).run();
+    await worker.scheduled({} as never, env);
+    expect(await json(await asAdmin("GET", `tickets/${id}`))).toMatchObject({ status: "escalated", escalation_reason: "response_timeout" });
+
+    const people = await staffList();
+    const other = people.find((s) => s.name === (first.chat_id === "111" ? "Miranda" : "Sri"))!;
+    expect((await asAdmin("POST", `tickets/${id}/reassign`, { staff_id: other.id })).status).toBe(204);
+    expect(await status(ticket_number)).toBe("awaiting_acceptance");
+    expect(messages().at(-1)!.chat_id).toBe(first.chat_id === "111" ? "222" : "111");
+    expect((await call("GET", `/api/v1/tasks/${/\/t\/([^\s]+)/.exec(first.text)![1]}`)).status).toBe(410);
+  });
+
+  it("hands the ticket to the supervisor when the AI keeps failing", async () => {
+    geminiAnswer = "bukan objek" as never;
+    const { ticket_number } = await submit();
+    expect(await status(ticket_number)).toBe("validating");
+    const id = await ticketId(ticket_number);
+    for (let i = 0; i < 8; i++) {
+      await env.DB.prepare("UPDATE jobs SET run_at = ? WHERE kind = 'validate_ticket' AND completed_at IS NULL").bind(new Date(Date.now() - 1000).toISOString()).run();
+      await worker.scheduled({} as never, env);
+    }
+    expect(await json(await asAdmin("GET", `tickets/${id}`))).toMatchObject({ status: "escalated", escalation_reason: "ai_unavailable" });
+  });
+
+  it("keeps the ticket history append-only", async () => {
+    await expect(env.DB.prepare("UPDATE ticket_events SET kind = 'resolved'").run()).rejects.toThrow();
+    await expect(env.DB.prepare("DELETE FROM ticket_events").run()).rejects.toThrow();
+  });
+
+  it("stops replaced and inactive QR codes", async () => {
+    const area = (await json<{ id: string }[]>(await asAdmin("GET", "areas")))[0]!;
+    const place = { area_id: area.id, building: "Gedung I", floor: 1, kind: "male", label: "WC 9" };
+    const toilet = await json<{ id: string; report_url: string }>(await asAdmin("POST", "toilets", place));
+    const open = async (url: string) => (await call("GET", `/api/v1/toilets/${url.split("/r/")[1]}`)).status;
+    expect((await asAdmin("POST", "toilets", place)).status).toBe(422);
+    const rotated = await json<{ report_url: string }>(await asAdmin("POST", `toilets/${toilet.id}/rotate-qr`));
+    expect([await open(toilet.report_url), await open(rotated.report_url)]).toEqual([404, 200]);
+    await asAdmin("PUT", `toilets/${toilet.id}`, { ...place, is_active: false });
+    expect(await open(rotated.report_url)).toBe(404);
+  });
+
+  it("skips inactive staff and applies changed settings to new reports", async () => {
+    geminiAnswer = valid;
+    const list = await json<{ id: string; name: string; whatsapp: string; area_ids: string[] }[]>(await asAdmin("GET", "staff"));
+    for (const s of list) await asAdmin("PUT", `staff/${s.id}`, { name: s.name, whatsapp: s.whatsapp, area_ids: s.area_ids, is_active: false });
+    expect(await status((await submit()).ticket_number)).toBe("escalated");
+
+    const settings = await json<{ templates: Record<string, string> }>(await asAdmin("GET", "settings"));
+    expect((await asAdmin("PUT", "settings", { ...settings, response_timeout_minutes: 0 })).status).toBe(422);
+    expect((await asAdmin("PUT", "settings", { ...settings, templates: { ...settings.templates, assignment: "Tanpa tautan" } })).status).toBe(422);
+    expect((await asAdmin("PUT", "settings", { ...settings, min_description_chars: 60 })).status).toBe(200);
+    expect(await submit()).toMatchObject({ status: 422, error: { message: "Minimal 60 karakter" } });
+  });
+
+  it("validates accounts, limits login attempts and ends sessions", async () => {
+    const account = { name: "Tiga", email: "tiga@kato.test", whatsapp: "081234567892", password: "rahasia-panjang", signup_code: "kode-uji" };
+    const register = async (change: object) => (await call("POST", "/api/v1/admin/auth/register", { json: { ...account, ...change } })).status;
+    expect([await register({ password: "pendek" }), await register({ email: "sup@kato.test" })]).toEqual([422, 422]);
+
+    const login = (email: string, password: string) => call("POST", "/api/v1/admin/auth/login", { json: { email, password } });
+    for (let i = 0; i < 10; i++) expect((await login("asing@kato.test", "salah-terus")).status).toBe(422);
+    expect((await login("asing@kato.test", "salah-terus")).status).toBe(429);
+
+    await env.DB.prepare("UPDATE sessions SET expires_at = ?").bind(new Date(Date.now() - 1000).toISOString()).run();
+    expect((await asAdmin("GET", "me")).status).toBe(401);
+    cookie = (await login("sup@kato.test", "rahasia-panjang")).headers.get("set-cookie")!.split(";")[0]!;
+    expect((await asAdmin("GET", "me")).status).toBe(200);
+    expect((await asAdmin("POST", "auth/logout")).status).toBe(204);
+    expect((await asAdmin("GET", "me")).status).toBe(401);
+  });
 });

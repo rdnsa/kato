@@ -6,7 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { bpmn } from "./diagram.mjs";
+import { workbook } from "../../frontend/worker/api/xlsx.ts";
 import { chapters } from "./isi.mjs";
+import { allCases } from "./testcase.mjs";
 
 process.chdir(import.meta.dirname);
 const tmp = mkdtempSync(join(tmpdir(), "kato-doc-"));
@@ -106,6 +108,7 @@ dialog{width:min(1200px,calc(100vw - 24px));height:calc(100dvh - 24px);max-width
 .atas,.bawah{display:flex;align-items:center;gap:8px;padding:12px 16px}.atas{justify-content:space-between}.atas h2{font-size:18px;margin:0}.bawah{flex-wrap:wrap}#unduh{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
 .isi{flex:1;min-height:0;overflow:auto;background:#fff;color:#111;border-block:1px solid var(--line)}.isi img{display:block;width:100%;height:100%;object-fit:contain}.isi.besar img{width:auto;height:auto;max-width:none;margin:auto}.isi iframe{display:block;width:100%;height:100%;border:0}.isi p{padding:24px 16px}
 figure{scroll-margin-top:64px}
+.kasus table{min-width:1120px;font-size:14px}.kasus small{display:block;font-size:13px;font-weight:400;color:var(--muted)}.kasus ol{margin:0;padding-left:18px}.kasus li{margin:0}.kasus td{padding:10px}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:0 32px}
 figure{margin:16px 0 28px}figcaption{font-size:14px;color:var(--muted);max-width:80ch}.sheet{background:#fff;color:#111;padding:16px;margin:0 0 8px}.sheet svg{display:block;margin:auto;max-width:100%;height:auto}.sheet:has(svg[viewBox]) svg{min-width:min(100%,900px)}
 .shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px;margin:20px 0}.shot{margin:0}.shot img{width:100%;max-width:280px;height:auto;border:1px solid var(--line);border-radius:12px;display:block;margin-bottom:8px}
@@ -115,14 +118,15 @@ figure{margin:16px 0 28px}figcaption{font-size:14px;color:var(--muted);max-width
 @page{size:A4;margin:16mm 14mm}@page lebar{size:A4 landscape;margin:12mm}
 @media print{.unduh,#unduhan{display:none}body{background:#fff;font-size:10.5pt}nav{position:static;border:0}nav div{flex-direction:column;padding:0}nav a{padding:3px 0;min-height:0}header,main,footer{max-width:none;padding-inline:0}section{break-before:page;padding-top:0}
 h2,h3,h4{break-after:avoid}tr,figure,.shot{break-inside:avoid}thead{display:table-header-group}table{min-width:0;font-size:9pt}th,td{padding:5px 7px}.scroll{overflow:visible;border-radius:0}.uat td{height:42px}
-figure.wide,.lebar{page:lebar;margin:0}.lebar h3{margin-top:0}figure.wide .sheet{border:0;padding:0}figure.wide .sheet svg{width:100%;max-height:160mm;min-width:0!important}.lebar figure.wide .sheet svg{max-height:150mm}.lebar:has(h2) figure.wide .sheet svg{max-height:125mm}figure:not(.wide) .sheet svg{max-height:215mm;width:auto;min-width:0!important}.shots{grid-template-columns:repeat(4,1fr);gap:10px}}
+figure.wide,.lebar{page:lebar;margin:0}#testcase{page:lebar}.kasus table{min-width:0;font-size:8.5pt}.kasus small{font-size:8pt}.kasus td{padding:4px 6px}.lebar h3{margin-top:0}figure.wide .sheet{border:0;padding:0}figure.wide .sheet svg{width:100%;max-height:160mm;min-width:0!important}.lebar figure.wide .sheet svg{max-height:150mm}.lebar:has(h2) figure.wide .sheet svg{max-height:125mm}figure:not(.wide) .sheet svg{max-height:215mm;width:auto;min-width:0!important}.shots{grid-template-columns:repeat(4,1fr);gap:10px}}
 `;
 const pdfs = [["Dokumentasi lengkap", "dokumentasi-kato.pdf", "#prd"], ...chapters.map((c, i) => [c.title, `pdf/${i + 1}-${c.id}.pdf`, `#${c.id}`])];
+const EXCEL = "pdf/8-testcase.xlsx";
 const size = (file) => `${(statSync(file).size / 1e6).toFixed(1).replace(".", ",")} MB`;
 const rows = (list, label) => `<div class="scroll"><table class="berkas"><thead><tr><th>${label}</th><th>Format</th><th>Pratinjau</th></tr></thead><tbody>${list
   .map((g) => `<tr><td>${view(g, `${g.thumb.endsWith(".pdf") ? "" : `<img src="${g.thumb}" alt="" width="120" height="72" loading="lazy">`}${g.title}`, "judul")}</td><td>${g.files.map(([kind]) => kind).join(", ")}</td><td>${view(g, "Lihat", "tombol")}</td></tr>`)
   .join("")}</tbody></table></div>`;
-const downloads = () => `<section id="unduhan"><h2>Lihat dan unduh</h2><p>Tekan Lihat untuk membuka pratinjau. Tombol unduh ada di dalamnya.</p><h3>Dokumen</h3>${rows(pdfs.map(([title, file, anchor]) => ({ title, anchor, thumb: file, files: [[`PDF (${size(file)})`, file]] })), "Dokumen")}<h3>Gambar</h3><p>Pilih PNG untuk Word dan PowerPoint, SVG untuk Figma dan cetak besar, atau BPMN untuk mengedit alurnya di bpmn.io.</p>${rows(images, "Gambar")}</section>
+const downloads = () => `<section id="unduhan"><h2>Lihat dan unduh</h2><p>Tekan Lihat untuk membuka pratinjau. Tombol unduh ada di dalamnya.</p><h3>Dokumen</h3>${rows(pdfs.map(([title, file, anchor]) => ({ title, anchor, thumb: file, files: [[`PDF (${size(file)})`, file], ...(anchor === "#testcase" ? [["Excel", EXCEL]] : [])] })), "Dokumen")}<h3>Gambar</h3><p>Pilih PNG untuk Word dan PowerPoint, SVG untuk Figma dan cetak besar, atau BPMN untuk mengedit alurnya di bpmn.io.</p>${rows(images, "Gambar")}</section>
 <dialog id="pratinjau" aria-labelledby="pratinjau-judul"><div class="atas"><h2 id="pratinjau-judul"></h2><button type="button" class="tombol" id="tutup">Tutup</button></div><div class="isi" tabindex="0" aria-label="Isi pratinjau"></div><div class="bawah"><button type="button" class="tombol" id="zoom">Perbesar</button><a class="tombol" id="baca">Baca di halaman</a><span id="unduh"></span></div></dialog>
 <script>
 const dialog = document.getElementById("pratinjau"), isi = dialog.querySelector(".isi"), zoom = document.getElementById("zoom"), baca = document.getElementById("baca");
@@ -155,11 +159,11 @@ dialog.onclick = (event) => { if (event.target === dialog) dialog.close(); };
 dialog.onclose = () => isi.replaceChildren();
 </script>`;
 const html = (top = "", content = body) => `<title>Dokumentasi KATO</title>
-<meta name="claude:search" content="Dokumentasi KATO: PRD, BPMN, DFD, UML, teknis, panduan, pengujian">
+<meta name="claude:search" content="Dokumentasi KATO: PRD, BPMN, DFD, UML, teknis, panduan, pengujian, test case">
 <meta name="claude:viewport-fit-sides" content="cover">
 ${FONT}
 <style>${css}</style>
-<header><h1>Dokumentasi KATO</h1><p>Sistem pelaporan kebersihan toilet UPI Kampus Tasikmalaya. Dokumen ini memuat kebutuhan produk, proses bisnis, rancangan, panduan pemakaian, dan hasil pengujian.</p><p>Versi 1.0, 10 Desember 2026. Disusun dari proposal Kelompok 5 dan sistem yang sudah berjalan.</p></header>
+<header><h1>Dokumentasi KATO</h1><p>Sistem pelaporan kebersihan toilet UPI Kampus Tasikmalaya. Dokumen ini memuat kebutuhan produk, proses bisnis, rancangan, panduan pemakaian, hasil pengujian, dan test case.</p><p>Versi 1.0, 10 Desember 2026. Disusun dari proposal Kelompok 5 dan sistem yang sudah berjalan.</p></header>
 <nav aria-label="Daftar bab"><div>${top && '<a href="#unduhan">Unduhan</a>'}${chapters.map((c) => `<a href="#${c.id}">${c.title.split(" ")[0]} ${c.short}</a>`).join("")}</div></nav>
 <main>${top}${content}</main>
 <footer>Dokumentasi KATO versi 1.0</footer>`;
@@ -168,6 +172,13 @@ const full = (h) => `<!doctype html><html lang="id"><head><meta charset="utf-8">
 const print = full(html()).replace('<html lang="id">', '<html lang="id" data-theme="light">');
 chrome("--no-pdf-header-footer", "--print-to-pdf=dokumentasi-kato.pdf", page("print.html", print));
 chapters.forEach((c, i) => chrome("--no-pdf-header-footer", `--print-to-pdf=${pdfs[i + 1][1]}`, page("print.html", print.replace("<title>Dokumentasi KATO", `<title>KATO: ${c.title}`).replace("</style>", `@media print{header,nav,footer,section:not(#${c.id}){display:none}section{break-before:auto}}</style>`))));
+// The last two columns are for whoever runs the manual cases.
+writeFileSync(EXCEL, workbook([{
+  name: "Test case",
+  wrap: true,
+  headers: ["ID", "Modul", "Terkait", "Skenario", "Kondisi awal", "Langkah", "Data uji", "Hasil yang diharapkan", "Hasil aktual", "Status", "Metode", "Penguji", "Tanggal uji"],
+  rows: allCases.map((c) => [c.id, c.module, c.req, c.scenario, c.before, c.steps.map((s, i) => `${i + 1}. ${s}`).join("\n"), c.data, c.expected, c.actual, c.status, c.method, "", ""]),
+}]));
 const site = full(html(downloads()));
 writeFileSync("dokumentasi-kato.html", site);
 // The Artifact host adds its own document skeleton and cannot serve the download files.

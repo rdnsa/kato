@@ -1,8 +1,9 @@
 // Content of the KATO documentation. Figures come from diagram.mjs; `mermaid` blocks are rendered by build.mjs.
 import { bpmn, dfd, useCases } from "./diagram.mjs";
+import { allCases, testCases } from "./testcase.mjs";
 
 const esc = (s) => String(s).replace(/&(?!\w+;)/g, "&amp;");
-const STATUS = { Terpenuhi: "ok", Lulus: "ok", Sebagian: "warn", Berubah: "warn", "Belum diuji": "warn", "Belum ada": "bad" };
+const STATUS = { Terpenuhi: "ok", Lulus: "ok", Sebagian: "warn", Berubah: "warn", "Belum diuji": "warn", "Belum ada": "bad", Gagal: "bad" };
 const cell = (c) => (/^[A-Z]{2,3}-\d+$/.test(c) ? `<span class="id">${c}</span>` : STATUS[c] ? `<span class="st ${STATUS[c]}">${c}</span>` : esc(c));
 const table = (head, rows) =>
   `<div class="scroll"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${cell(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
@@ -490,9 +491,9 @@ ${table(["Pertanyaan", "Jawaban"], [
 const L = "Lulus";
 const uji = () => `
 <h3>7.1 Ringkasan hasil</h3>
-${table(["Jenis pengujian", "Cakupan", "Hasil per 10 Desember 2026"], [["Tes unit", "14 kasus: aturan, keamanan, format, antrean luring", "14 lulus"], ["Tes integrasi API", "13 kasus lewat API dengan database lokal. Gemini, Telegram, dan Resend disimulasikan", "13 lulus"], ["Uji coba di sistem yang berjalan", "10 pemeriksaan", "10 sesuai harapan"], ["Uji penerimaan pengguna (UAT)", "12 skenario disiapkan", "Belum dilakukan"], ["Uji beban, keamanan independen, dan banyak perangkat", "Belum disiapkan", "Belum dilakukan"]])}
+${table(["Jenis pengujian", "Cakupan", "Hasil per 10 Desember 2026"], [["Tes unit", "14 kasus: aturan, keamanan, format, antrean luring", "14 lulus"], ["Tes integrasi API", "22 kasus lewat API dengan database lokal. Gemini, Telegram, dan Resend disimulasikan", "22 lulus"], ["Uji coba di sistem yang berjalan", "10 pemeriksaan", "9 lulus, 1 gagal (email rekap ke alamat lain)"], ["Uji penerimaan pengguna (UAT)", "12 skenario disiapkan", "Belum dilakukan"], ["Uji beban, keamanan independen, dan banyak perangkat", "Belum disiapkan", "Belum dilakukan"]])}
 <h3>7.2 Lingkungan dan cara menjalankan</h3>
-${p("Tes otomatis memakai Vitest. Tes integrasi menjalankan Worker dengan D1 dan R2 lokal. Jalankan <code>npm test</code> dari folder <code>frontend</code>.")}
+${p("Tes otomatis memakai Vitest. Tes integrasi menjalankan Worker dengan D1 dan R2 lokal. Jalankan <code>npm test</code> dari folder <code>frontend</code>. Langkah, data uji, dan hasil setiap skenario ada di bab 8.")}
 <h3>7.3 Tes unit</h3>
 ${table(["ID", "Yang diuji", "Terkait", "Hasil"], [
   ["TU-01", "Membaca token dari tautan QR", "BR-01", L], ["TU-02", "Menolak QR yang bukan tautan laporan", "BR-02", L], ["TU-03", "Format nomor HP Indonesia", "BR-29", L], ["TU-04", "Menyimpan laporan saat jaringan putus", "BR-32", L], ["TU-05", "Tidak mengantrekan laporan yang ditolak server", "BR-32", L], ["TU-06", "Mengirim antrean berurutan dan berhenti saat jaringan putus lagi", "BR-32", L],
@@ -502,16 +503,17 @@ ${table(["ID", "Yang diuji", "Terkait", "Hasil"], [
 ${table(["ID", "Yang diuji", "Terkait", "Hasil"], [
   ["TI-01", "Web dan pemeriksaan kesehatan merespons", "Ketersediaan", L], ["TI-02", "Pendaftaran supervisor dan penolakan orang luar", "BR-05, BR-06", L], ["TI-03", "Mengelola area, toilet, dan petugas", "FR-15, BR-29", L], ["TI-04", "Telegram hanya terhubung lewat link pribadi dan webhook yang sah", "FR-06", L], ["TI-05", "Laporan divalidasi lalu petugas diberi tahu", "FR-01 sampai FR-06", L], ["TI-06", "Metadata foto dihapus", "BR-31", L], ["TI-07", "Menerima tugas dari tombol lalu selesai dengan foto bukti", "FR-09 sampai FR-11", L],
   ["TI-08", "Ringkasan dashboard dan ekspor rekap", "FR-13, FR-14", L], ["TI-09", "Eskalasi saat area tidak punya petugas aktif", "BR-15", L], ["TI-10", "Tugas yang ditolak diteruskan satu kali dari tombol supervisor", "FR-08, BR-18", L], ["TI-11", "Eskalasi dan pemutusan saat petugas memblokir bot", "FR-07", L], ["TI-12", "Laporan dengan lokasi manual, tanpa membocorkan token QR", "BR-03, BR-04", L], ["TI-13", "Email rekap terpisah, satu alamat gagal tidak menghalangi yang lain", "FR-12, BR-28", L],
+  ["TI-14", "Laporan tidak lengkap dan batas 5 laporan per ponsel", "BR-08, BR-09", L], ["TI-15", "Laporan tidak sesuai dan duplikat", "BR-12, BR-13", L], ["TI-16", "Pembagian tugas dan bukti sebelum tugas diterima", "BR-15, BR-19", L], ["TI-17", "Eskalasi karena batas waktu dan penugasan ulang dari dashboard", "FR-07, FR-08", L], ["TI-18", "Eskalasi saat AI terus gagal", "BR-11", L], ["TI-19", "Riwayat tidak dapat diubah atau dihapus", "BR-25", L], ["TI-20", "QR lama dan toilet nonaktif", "BR-01, BR-02", L], ["TI-21", "Petugas nonaktif dan perubahan pengaturan", "BR-29, BR-30", L], ["TI-22", "Validasi akun, batas login, dan akhir sesi", "BR-05", L],
 ])}
 <h3>7.5 Uji coba di sistem yang berjalan</h3>
 ${p("Dilakukan 9–10 Desember 2026. KTO-000003 sampai KTO-000005 dimasukkan langsung ke database setelah tahap AI, sehingga hanya menguji pengiriman pesan dan eskalasi.")}
 ${table(["ID", "Skenario", "Hasil yang diamati", "Hasil"], [
   ["UC-P01", "Laporan dengan foto layar komputer", "KTO-000001 ditolak AI dengan alasan", L], ["UC-P02", "Laporan dengan foto terlalu gelap", "KTO-000002 ditolak AI dengan alasan", L], ["UC-P03", "Tiket tanpa petugas yang terhubung", "Eskalasi KTO-000003 terkirim ke Telegram supervisor", L], ["UC-P04", "Tugas ke petugas yang terhubung", "Pesan KTO-000004 dan KTO-000005 diterima Telegram", L], ["UC-P05", "Tugas ditolak dengan Tidak Bisa", "KTO-000004 menjadi Dieskalasi dengan alasan ditolak", L],
-  ["UC-P06", "Tugas tidak dijawab 10 menit", "KTO-000005 menjadi Dieskalasi dengan alasan batas waktu", L], ["UC-P07", "Webhook tanpa header rahasia", "Ditolak dengan kode 401", L], ["UC-P08", "Rekap ke alamat di luar akun Resend", "Ditolak Resend dengan kode 403 dan tercatat gagal", L], ["UC-P09", "Rekap Desember ke pemilik akun Resend", "Diterima Resend pada percobaan pertama", L], ["UC-P10", "Pemeriksaan setelah rilis", "Alamat /api/ready menjawab 200", L],
+  ["UC-P06", "Tugas tidak dijawab 10 menit", "KTO-000005 menjadi Dieskalasi dengan alasan batas waktu", L], ["UC-P07", "Webhook tanpa header rahasia", "Ditolak dengan kode 401", L], ["UC-P08", "Rekap ke alamat di luar akun Resend", "Ditolak Resend dengan kode 403, email tidak sampai", "Gagal"], ["UC-P09", "Rekap Desember ke pemilik akun Resend", "Diterima Resend pada percobaan pertama", L], ["UC-P10", "Pemeriksaan setelah rilis", "Alamat /api/ready menjawab 200", L],
 ].map(([id, ...r]) => [id.replace("UC-P", "UP-"), ...r]))}
 <h3>7.6 Temuan</h3>
 ${table(["Temuan", "Status"], [
-  ["Layar putih pada tab lama setelah rilis", "Diperbaiki: halaman memuat ulang sendiri satu kali"], ["Satu alamat email yang ditolak menggagalkan rekap semua supervisor", "Diperbaiki: email dikirim terpisah"], ["KTO-000004 dieskalasi saat tidak ada supervisor yang terhubung, sehingga tidak ada yang menerima pesan", "Terbuka: hubungkan Telegram supervisor"], ["Keluhan toilet gelap ditolak karena fotonya gelap", "Terbuka: perlu keputusan aturan"], ["Foto bukti belum dikirim ulang otomatis saat koneksi putus", "Terbuka"], ["Alur lengkap dari laporan pengguna sampai foto bukti belum pernah dicoba di sistem yang berjalan", "Terbuka: lakukan saat UAT"],
+  ["Layar putih pada tab lama setelah rilis", "Diperbaiki: halaman memuat ulang sendiri satu kali"], ["Satu alamat email yang ditolak menggagalkan rekap semua supervisor", "Diperbaiki: email dikirim terpisah"], ["KTO-000004 dieskalasi saat tidak ada supervisor yang terhubung, sehingga tidak ada yang menerima pesan", "Terbuka: hubungkan Telegram supervisor"], ["Email rekap tidak sampai ke alamat selain pemilik akun Resend", "Terbuka: verifikasi domain sendiri di Resend"], ["Keluhan toilet gelap ditolak karena fotonya gelap", "Terbuka: perlu keputusan aturan"], ["Foto bukti belum dikirim ulang otomatis saat koneksi putus", "Terbuka"], ["Alur lengkap dari laporan pengguna sampai foto bukti belum pernah dicoba di sistem yang berjalan", "Terbuka: lakukan saat UAT"],
 ])}
 <h3>7.7 Lembar uji penerimaan pengguna (UAT)</h3>
 ${p("Isi bersama perwakilan pelapor, petugas, dan supervisor. Kolom hasil sengaja dikosongkan karena UAT belum dilakukan.")}
@@ -521,7 +523,16 @@ ${p("Isi bersama perwakilan pelapor, petugas, dan supervisor. Kolom hasil sengaj
 ].map((r) => [...r, "", ""]))}</div>
 ${table(["Persetujuan", "Nama", "Tanggal", "Tanda tangan"], [["Perwakilan pelapor", "", "", ""], ["Perwakilan petugas", "", "", ""], ["Supervisor kebersihan", "", "", ""], ["Tim pengembang", "", "", ""]])}`;
 
+const count = (rows, key, value) => rows.filter((r) => r[key] === value).length;
+const kasus = () => `
+${p(`Ada ${allCases.length} test case: ${count(allCases, "status", "Lulus")} lulus, ${count(allCases, "status", "Gagal")} gagal, dan ${count(allCases, "status", "Belum diuji")} belum diuji. Hasil dicatat per 10 Desember 2026.`)}
+<h3>8.1 Cara membaca</h3>
+${ul("Otomatis: dijalankan oleh tes di kode, sebagian besar lewat API dengan database lokal. Jawaban Gemini, Telegram, dan Resend disimulasikan. Langkah ditulis dari sisi pengguna, sehingga tampilan layarnya tetap perlu dicek saat UAT.", "Sistem berjalan: diamati langsung di KATO yang sudah dirilis.", "Manual: perlu ponsel, printer, atau layanan sungguhan. Hasil aktualnya kosong karena belum dijalankan.", "Kode 200, 201, dan 204 berarti berhasil. Kode 401 berarti perlu login, 404 tidak ditemukan, 409 tidak sesuai urutan, 410 tidak berlaku lagi, 422 data ditolak, dan 429 terlalu sering.")}
+<h3>8.2 Ringkasan per modul</h3>
+${table(["Modul", "Jumlah", "Lulus", "Gagal", "Belum diuji"], [...testCases.map((m) => [m.name, m.rows]), ["Total", allCases]].map(([name, rows]) => [name, rows.length, ...["Lulus", "Gagal", "Belum diuji"].map((s) => count(rows, "status", s))]))}
+${testCases.map((m, i) => `<h3>8.${i + 3} ${m.name}</h3><div class="kasus">${table(["ID", "Skenario", "Kondisi awal", "Langkah", "Data uji", "Hasil yang diharapkan", "Hasil aktual", "Status"], m.rows.map((r) => [`<span class="id">${r.id}</span><small>${r.req}</small>`, r.scenario, r.before, `<ol>${r.steps.map((s) => `<li>${s}</li>`).join("")}</ol>`, r.data, r.expected, r.actual, `${cell(r.status)}<small>${r.method}</small>`]))}</div>`).join("")}`;
+
 export const chapters = [
   ["prd", "PRD", "Kebutuhan produk (PRD)", prd], ["bpmn", "BPMN", "Proses bisnis (BPMN as-is dan to-be)", proses], ["dfd", "DFD", "Aliran data (DFD)", alir], ["uml", "UML", "Diagram UML", uml],
-  ["teknis", "Teknis", "Dokumentasi teknis", teknis], ["panduan", "Panduan", "Panduan umum", panduan], ["pengujian", "Pengujian", "Dokumentasi pengujian", uji],
+  ["teknis", "Teknis", "Dokumentasi teknis", teknis], ["panduan", "Panduan", "Panduan umum", panduan], ["pengujian", "Pengujian", "Dokumentasi pengujian", uji], ["testcase", "Test case", "Test case", kasus],
 ].map(([id, short, title, body], i) => ({ id, short, title: `${i + 1}. ${title}`, body: body() }));
