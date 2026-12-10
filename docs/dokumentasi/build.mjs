@@ -58,7 +58,8 @@ const png = (name, w, h, content) => {
 };
 for (const dir of ["bpmn", "svg", "png", "pdf"]) { rmSync(dir, { recursive: true, force: true }); mkdirSync(dir); }
 for (const [name, d] of Object.entries(bpmn)) writeFileSync(`bpmn/${name}.bpmn`, d.xml);
-body = body.replace(/(<figure class="(?:wide)?"><div class="scroll sheet">)(<svg[\s\S]*?<\/svg>)(<\/div><figcaption>Gambar (\d+)\. ([^.,:]+)[^<]*<\/figcaption>)/g, (_, open, svg, close, no, title) => {
+const images = [];
+body = body.replace(/(<figure class="(?:wide)?")(><div class="scroll sheet">)(<svg[\s\S]*?<\/svg>)(<\/div><figcaption>Gambar (\d+)\. ([^.,:]+)[^<]*<\/figcaption>)/g, (_, figure, sheet, svg, close, no, title) => {
   const process = svg.match(/<marker id="a-([\w-]+)"/)?.[1];
   const isBpmn = process in bpmn;
   const file = isBpmn ? `bpmn/${process}.svg` : `svg/${no.padStart(2, "0")}-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/-$/, "")}.svg`;
@@ -66,10 +67,12 @@ body = body.replace(/(<figure class="(?:wide)?"><div class="scroll sheet">)(<svg
   writeFileSync(file, alone);
   const [, w, h] = alone.match(/width="(\d+)" height="(\d+)"/).map(Number);
   const image = png(file.match(/([^/]+)\.svg$/)[1], w, h, alone);
-  return `${open}${svg}${close}<p class="unduh"><a href="${file}" target="_blank">Buka ukuran penuh</a><a href="${file}" download>Unduh SVG</a><a href="${image}" download>Unduh PNG</a>${isBpmn ? `<a href="bpmn/${process}.bpmn" download>Unduh BPMN</a>` : ""}</p>`;
+  images.push({ title: close.match(/Gambar \d+\. (.+?)\.(?: |<)/)[1], anchor: `#gambar-${no}`, thumb: file, files: [["SVG", file], ["PNG", image], ...(isBpmn ? [["BPMN", `bpmn/${process}.bpmn`]] : [])] });
+  return `${figure} id="gambar-${no}"${sheet}${svg}${close}<p class="unduh"><a href="${file}" target="_blank">Buka ukuran penuh</a><a href="${file}" download>Unduh SVG</a><a href="${image}" download>Unduh PNG</a>${isBpmn ? `<a href="bpmn/${process}.bpmn" download>Unduh BPMN</a>` : ""}</p>`;
 });
 body = body.replace(/(<figure class="shot"><img src="([^"]+)" alt="([^"]+)"[^>]*>.*?<\/figcaption>)/g, (_, shot, src, alt) => {
   const image = png(`layar-${alt.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, 393, 780, `<img src="${src}" width="393" height="780">`);
+  images.push({ title: `Layar: ${alt}`, anchor: "#panduan", thumb: image, files: [["PNG", image]] });
   return `${shot}<p class="unduh"><a href="${image}" download aria-label="Unduh PNG ${alt}">Unduh PNG</a></p>`;
 });
 
@@ -93,12 +96,12 @@ code{font:.9em ui-monospace,monospace;overflow-wrap:anywhere}.code{background:va
 .scroll{overflow-x:auto;background:var(--page);border:1px solid var(--line);border-radius:12px;margin:12px 0 20px}
 table{border-collapse:collapse;width:100%;min-width:560px;font-size:15px;line-height:1.5}th,td{text-align:left;vertical-align:top;padding:10px 14px;border-bottom:1px solid var(--line)}tr:last-child td{border-bottom:0}th{font-weight:600;background:var(--tint)}td:first-child{font-weight:500}
 .id{white-space:nowrap}.st{font-weight:600;white-space:nowrap}.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
-.unduh{display:flex;flex-wrap:wrap;gap:0 20px;max-width:none;margin:0}.unduh a,.judul{display:inline-flex;align-items:center;min-height:44px;color:var(--primary);font-size:15px;font-weight:500}#unduhan table{min-width:0}#unduhan td{vertical-align:middle;padding-block:4px}
+.unduh{display:flex;flex-wrap:wrap;gap:0 20px;max-width:none;margin:0}.unduh a,.judul{display:inline-flex;align-items:center;min-height:44px;color:var(--primary);font-size:15px;font-weight:500}#unduhan table{min-width:0}#unduhan td{vertical-align:middle;padding-block:4px}.gambar img{flex:none;width:120px;height:72px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:6px;margin:6px 14px 6px 0}.gambar .unduh a{min-width:44px}figure{scroll-margin-top:64px}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:0 32px}
 figure{margin:16px 0 28px}figcaption{font-size:14px;color:var(--muted);max-width:80ch}.sheet{background:#fff;color:#111;padding:16px;margin:0 0 8px}.sheet svg{display:block;margin:auto;max-width:100%;height:auto}.sheet:has(svg[viewBox]) svg{min-width:min(100%,900px)}
 .shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px;margin:20px 0}.shot{margin:0}.shot img{width:100%;max-width:280px;height:auto;border:1px solid var(--line);border-radius:12px;display:block;margin-bottom:8px}
 .uat td:nth-child(n+5){min-width:90px}footer{padding-block:40px;color:var(--muted);font-size:14px}
-@media(max-width:700px){.sheet svg{max-width:none!important}.wide .sheet svg{width:1000px}.shots{grid-template-columns:1fr 1fr;gap:16px}}
+@media(max-width:700px){.gambar .judul{flex-direction:column;align-items:flex-start;padding-bottom:8px}.gambar img{margin-bottom:4px}.sheet svg{max-width:none!important}.wide .sheet svg{width:1000px}.shots{grid-template-columns:1fr 1fr;gap:16px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 @page{size:A4;margin:16mm 14mm}@page lebar{size:A4 landscape;margin:12mm}
 @media print{.unduh,#unduhan{display:none}body{background:#fff;font-size:10.5pt}nav{position:static;border:0}nav div{flex-direction:column;padding:0}nav a{padding:3px 0;min-height:0}header,main,footer{max-width:none;padding-inline:0}section{break-before:page;padding-top:0}
@@ -106,8 +109,10 @@ h2,h3,h4{break-after:avoid}tr,figure,.shot{break-inside:avoid}thead{display:tabl
 figure.wide,.lebar{page:lebar;margin:0}.lebar h3{margin-top:0}figure.wide .sheet{border:0;padding:0}figure.wide .sheet svg{width:100%;max-height:160mm;min-width:0!important}.lebar figure.wide .sheet svg{max-height:150mm}.lebar:has(h2) figure.wide .sheet svg{max-height:125mm}figure:not(.wide) .sheet svg{max-height:215mm;width:auto;min-width:0!important}.shots{grid-template-columns:repeat(4,1fr);gap:10px}}
 `;
 const pdfs = [["Dokumentasi lengkap", "dokumentasi-kato.pdf", "#prd"], ...chapters.map((c, i) => [c.title, `pdf/${i + 1}-${c.id}.pdf`, `#${c.id}`])];
-const downloads = () => `<section id="unduhan"><h2>Lihat dan unduh</h2><p>Baca langsung di halaman ini, atau unduh PDF-nya. Setiap diagram juga dapat diunduh sebagai SVG atau PNG dari bawah gambarnya.</p><div class="scroll"><table><thead><tr><th>Dokumen</th><th>Berkas</th></tr></thead><tbody>${pdfs
+const downloads = () => `<section id="unduhan"><h2>Lihat dan unduh</h2><p>Baca langsung di halaman ini, atau unduh berkasnya. Dokumen tersedia sebagai PDF, dan gambar sebagai SVG atau PNG.</p><h3>Dokumen</h3><div class="scroll"><table><thead><tr><th>Dokumen</th><th>Berkas</th></tr></thead><tbody>${pdfs
   .map(([title, file, anchor]) => `<tr><td><a class="judul" href="${anchor}">${title}</a></td><td><p class="unduh"><a href="${file}" target="_blank" aria-label="Lihat PDF ${title}">Lihat PDF</a><a href="${file}" download aria-label="Unduh PDF ${title}">Unduh (${(statSync(file).size / 1e6).toFixed(1).replace(".", ",")} MB)</a></p></td></tr>`)
+  .join("")}</tbody></table></div><h3>Gambar</h3><p>Pilih PNG untuk Word dan PowerPoint, SVG untuk Figma dan cetak besar, atau BPMN untuk mengedit alurnya di bpmn.io.</p><div class="scroll"><table class="gambar"><thead><tr><th>Gambar</th><th>Unduh</th></tr></thead><tbody>${images
+  .map((g) => `<tr><td><a class="judul" href="${g.anchor}"><img src="${g.thumb}" alt="" width="120" height="72" loading="lazy">${g.title}</a></td><td><p class="unduh">${g.files.map(([kind, f]) => `<a href="${f}" download aria-label="Unduh ${kind} ${g.title}">${kind}</a>`).join("")}</p></td></tr>`)
   .join("")}</tbody></table></div></section>`;
 const html = (top = "", content = body) => `<title>Dokumentasi KATO</title>
 <meta name="claude:search" content="Dokumentasi KATO: PRD, BPMN, DFD, UML, teknis, panduan, pengujian">
@@ -118,7 +123,7 @@ ${FONT}
 <nav aria-label="Daftar bab"><div>${top && '<a href="#unduhan">Unduhan</a>'}${chapters.map((c) => `<a href="#${c.id}">${c.title.split(" ")[0]} ${c.short}</a>`).join("")}</div></nav>
 <main>${top}${content}</main>
 <footer>Dokumentasi KATO versi 1.0</footer>`;
-const full = (h) => `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n${h.replace("<header>", "</head><body><header>")}</body></html>`;
+const full = (h) => `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/favicon.svg" type="image/svg+xml">\n${h.replace("<header>", "</head><body><header>")}</body></html>`;
 
 const print = full(html()).replace('<html lang="id">', '<html lang="id" data-theme="light">');
 chrome("--no-pdf-header-footer", "--print-to-pdf=dokumentasi-kato.pdf", page("print.html", print));
