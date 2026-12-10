@@ -1,7 +1,7 @@
-// Builds dokumentasi-kato.html, dokumentasi-kato.pdf, bpmn/*.bpmn and bpmn/*.svg. Run: node build.mjs
+// Builds dokumentasi-kato.html (served at /docs), the PDFs, and the BPMN and SVG files. Run: node build.mjs
 // Needs google-chrome and internet access (Mermaid and the Inter font are fetched at build time).
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -41,6 +41,23 @@ body = body.replace(/<pre class="mermaid">[\s\S]*?<\/pre>/g, () => svgs[n++]);
 body = body.replace(/(<svg )((?:(?!<figcaption>)[\s\S])*<figcaption>)([^<]*)/g, (_, a, rest, cap) => (/^[^>]*aria-label=/.test(rest) ? a + rest + cap : `${a}aria-label="${cap.replace(/"/g, "&quot;")}" ${rest}${cap}`));
 body = body.replace(/src="(img\/[\w-]+\.webp)"/g, (_, f) => `src="data:image/webp;base64,${readFileSync(f).toString("base64")}"`);
 
+// Standalone SVGs need a namespace, a size and their own white background; Arial covers Word and Inkscape without Inter.
+const standalone = (s) => {
+  const [x, y, w, h] = s.match(/viewBox="([^"]+)"/)[1].split(/\s+/).map(Number);
+  const tag = s.match(/^<svg[^>]*>/)[0];
+  const attrs = tag.slice(4, -1).replace(/ (xmlns|width|height)="[^"]*"/g, "").replace("system-ui", "Arial");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.ceil(w)}" height="${Math.ceil(h)}"${attrs}><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff"/>${s.slice(tag.length)}`;
+};
+for (const dir of ["bpmn", "svg", "pdf"]) { rmSync(dir, { recursive: true, force: true }); mkdirSync(dir); }
+for (const [name, d] of Object.entries(bpmn)) writeFileSync(`bpmn/${name}.bpmn`, d.xml);
+body = body.replace(/(<figure class="(?:wide)?"><div class="scroll sheet">)(<svg[\s\S]*?<\/svg>)(<\/div><figcaption>Gambar (\d+)\. ([^.,:]+)[^<]*<\/figcaption>)/g, (_, open, svg, close, no, title) => {
+  const process = svg.match(/<marker id="a-([\w-]+)"/)?.[1];
+  const isBpmn = process in bpmn;
+  const file = isBpmn ? `bpmn/${process}.svg` : `svg/${no.padStart(2, "0")}-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/-$/, "")}.svg`;
+  writeFileSync(file, standalone(svg));
+  return `${open}${svg}${close}<p class="unduh"><a href="${file}" target="_blank">Buka ukuran penuh</a><a href="${file}" download>Unduh SVG</a>${isBpmn ? `<a href="bpmn/${process}.bpmn" download>Unduh BPMN</a>` : ""}</p>`;
+});
+
 const css = `
 :root{--canvas:#f6f5f4;--page:#fff;--ink:#111;--muted:#615d59;--line:#e2dfdc;--primary:#005bab;--tint:#e6f3fe;--ok:#1d7a3e;--warn:#8a5000;--bad:#b8200c;color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--canvas:#191919;--page:#222;--ink:#f1efed;--muted:#b3aeaa;--line:#3b3937;--primary:#7cbcf7;--tint:#1d3347;--ok:#7dd49b;--warn:#f0b860;--bad:#ff9585;color-scheme:dark}}
@@ -61,6 +78,7 @@ code{font:.9em ui-monospace,monospace;overflow-wrap:anywhere}.code{background:va
 .scroll{overflow-x:auto;background:var(--page);border:1px solid var(--line);border-radius:12px;margin:12px 0 20px}
 table{border-collapse:collapse;width:100%;min-width:560px;font-size:15px;line-height:1.5}th,td{text-align:left;vertical-align:top;padding:10px 14px;border-bottom:1px solid var(--line)}tr:last-child td{border-bottom:0}th{font-weight:600;background:var(--tint)}td:first-child{font-weight:500}
 .id{white-space:nowrap}.st{font-weight:600;white-space:nowrap}.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.unduh{display:flex;flex-wrap:wrap;gap:0 20px;max-width:none;margin:0}.unduh a,.judul{display:inline-flex;align-items:center;min-height:44px;color:var(--primary);font-size:15px;font-weight:500}#unduhan table{min-width:0}#unduhan td{vertical-align:middle;padding-block:4px}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:0 32px}
 figure{margin:16px 0 28px}figcaption{font-size:14px;color:var(--muted);max-width:80ch}.sheet{background:#fff;color:#111;padding:16px;margin:0 0 8px}.sheet svg{display:block;margin:auto;max-width:100%;height:auto}.sheet:has(svg[viewBox]) svg{min-width:min(100%,900px)}
 .shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px;margin:20px 0}.shot{margin:0}.shot img{width:100%;max-width:280px;height:auto;border:1px solid var(--line);border-radius:12px;display:block;margin-bottom:8px}
@@ -68,30 +86,32 @@ figure{margin:16px 0 28px}figcaption{font-size:14px;color:var(--muted);max-width
 @media(max-width:700px){.sheet svg{max-width:none!important}.wide .sheet svg{width:1000px}.shots{grid-template-columns:1fr 1fr;gap:16px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 @page{size:A4;margin:16mm 14mm}@page lebar{size:A4 landscape;margin:12mm}
-@media print{body{background:#fff;font-size:10.5pt}nav{position:static;border:0}nav div{flex-direction:column;padding:0}nav a{padding:3px 0;min-height:0}header,main,footer{max-width:none;padding-inline:0}section{break-before:page;padding-top:0}
+@media print{.unduh,#unduhan{display:none}body{background:#fff;font-size:10.5pt}nav{position:static;border:0}nav div{flex-direction:column;padding:0}nav a{padding:3px 0;min-height:0}header,main,footer{max-width:none;padding-inline:0}section{break-before:page;padding-top:0}
 h2,h3,h4{break-after:avoid}tr,figure,.shot{break-inside:avoid}thead{display:table-header-group}table{min-width:0;font-size:9pt}th,td{padding:5px 7px}.scroll{overflow:visible;border-radius:0}.uat td{height:42px}
 figure.wide,.lebar{page:lebar;margin:0}.lebar h3{margin-top:0}figure.wide .sheet{border:0;padding:0}figure.wide .sheet svg{width:100%;max-height:160mm;min-width:0!important}.lebar figure.wide .sheet svg{max-height:150mm}.lebar:has(h2) figure.wide .sheet svg{max-height:125mm}figure:not(.wide) .sheet svg{max-height:215mm;width:auto;min-width:0!important}.shots{grid-template-columns:repeat(4,1fr);gap:10px}}
 `;
-const html = `<title>Dokumentasi KATO</title>
+const pdfs = [["Dokumentasi lengkap", "dokumentasi-kato.pdf", "#prd"], ...chapters.map((c, i) => [c.title, `pdf/${i + 1}-${c.id}.pdf`, `#${c.id}`])];
+const downloads = () => `<section id="unduhan"><h2>Lihat dan unduh</h2><p>Baca langsung di halaman ini, atau unduh PDF-nya. Setiap diagram juga dapat diunduh sebagai SVG dari bawah gambarnya.</p><div class="scroll"><table><thead><tr><th>Dokumen</th><th>Berkas</th></tr></thead><tbody>${pdfs
+  .map(([title, file, anchor]) => `<tr><td><a class="judul" href="${anchor}">${title}</a></td><td><p class="unduh"><a href="${file}" target="_blank" aria-label="Lihat PDF ${title}">Lihat PDF</a><a href="${file}" download aria-label="Unduh PDF ${title}">Unduh (${(statSync(file).size / 1e6).toFixed(1).replace(".", ",")} MB)</a></p></td></tr>`)
+  .join("")}</tbody></table></div></section>`;
+const html = (top = "", content = body) => `<title>Dokumentasi KATO</title>
 <meta name="claude:search" content="Dokumentasi KATO: PRD, BPMN, DFD, UML, teknis, panduan, pengujian">
 <meta name="claude:viewport-fit-sides" content="cover">
 ${FONT}
 <style>${css}</style>
 <header><h1>Dokumentasi KATO</h1><p>Sistem pelaporan kebersihan toilet UPI Kampus Tasikmalaya. Dokumen ini memuat kebutuhan produk, proses bisnis, rancangan, panduan pemakaian, dan hasil pengujian.</p><p>Versi 1.0, 10 Desember 2026. Disusun dari proposal Kelompok 5 dan sistem yang sudah berjalan.</p></header>
-<nav aria-label="Daftar bab"><div>${chapters.map((c) => `<a href="#${c.id}">${c.title.split(" ")[0]} ${c.short}</a>`).join("")}</div></nav>
-<main>${body}</main>
+<nav aria-label="Daftar bab"><div>${top && '<a href="#unduhan">Unduhan</a>'}${chapters.map((c) => `<a href="#${c.id}">${c.title.split(" ")[0]} ${c.short}</a>`).join("")}</div></nav>
+<main>${top}${content}</main>
 <footer>Dokumentasi KATO versi 1.0</footer>`;
-const full = `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n${html.replace("<header>", "</head><body><header>")}</body></html>`;
-writeFileSync("dokumentasi-kato.html", full);
-// The Artifact host adds its own document skeleton.
-if (process.argv[2]) writeFileSync(process.argv[2], html);
-chrome("--no-pdf-header-footer", "--print-to-pdf=dokumentasi-kato.pdf", page("print.html", full.replace('<html lang="id">', '<html lang="id" data-theme="light">')));
-mkdirSync("bpmn", { recursive: true });
-// Standalone SVGs need a namespace, a height and their own white background; Arial covers Word and Inkscape without Inter.
-const standalone = (s) => s.replace(/^<svg viewBox="0 0 (\d+) (\d+)" width="\d+"([^>]*)>/, (_, w, h, rest) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"${rest.replace("system-ui", "Arial")}><rect width="${w}" height="${h}" fill="#fff"/>`);
-for (const [name, d] of Object.entries(bpmn)) {
-  writeFileSync(`bpmn/${name}.bpmn`, d.xml);
-  writeFileSync(`bpmn/${name}.svg`, standalone(d.svg));
-}
+const full = (h) => `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n${h.replace("<header>", "</head><body><header>")}</body></html>`;
+
+const print = full(html()).replace('<html lang="id">', '<html lang="id" data-theme="light">');
+chrome("--no-pdf-header-footer", "--print-to-pdf=dokumentasi-kato.pdf", page("print.html", print));
+chapters.forEach((c, i) => chrome("--no-pdf-header-footer", `--print-to-pdf=${pdfs[i + 1][1]}`, page("print.html", print.replace("<title>Dokumentasi KATO", `<title>KATO: ${c.title}`).replace("</style>", `@media print{header,nav,footer,section:not(#${c.id}){display:none}section{break-before:auto}}</style>`))));
+const site = full(html(downloads()));
+writeFileSync("dokumentasi-kato.html", site);
+// The Artifact host adds its own document skeleton and cannot serve the download files.
+if (process.argv[2]) writeFileSync(process.argv[2], html("", body.replace(/<p class="unduh">.*?<\/p>/g, "")));
+for (const [, f] of site.matchAll(/href="((?:bpmn|svg|pdf)\/[^"]+)"/g)) if (!existsSync(f)) throw new Error(`Berkas unduhan tidak ada: ${f}`);
 rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
-console.log(`HTML ${Math.round(full.length / 1024)} KB, ${svgs.length} diagram Mermaid, ${Object.keys(bpmn).length} file BPMN`);
+console.log(`HTML ${Math.round(site.length / 1024)} KB, ${svgs.length} diagram Mermaid, ${Object.keys(bpmn).length} file BPMN`);

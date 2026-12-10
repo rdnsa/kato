@@ -364,7 +364,7 @@ ${table(["Bagian", "Teknologi", "Kegunaan"], [
 <h3>5.2 Struktur kode</h3>
 ${table(["Lokasi", "Isi"], [
   ["<code>frontend/src/routes</code>", "Halaman web"], ["<code>frontend/src/features</code>", "Formulir laporan dan halaman manajemen"], ["<code>frontend/worker/index.ts</code>", "Rute API, sesi, webhook, dan cron"], ["<code>frontend/worker/api/app.ts</code>", "Alur bisnis: laporan, penugasan, rekap, akun"],
-  ["<code>frontend/worker/api/domain.ts</code>", "Aturan status tiket dan validasi data"], ["<code>frontend/worker/api/db.ts</code>", "Kueri database dan antrean pekerjaan"], ["<code>frontend/worker/api/integrations.ts</code>", "Gemini, Telegram, dan Resend"], ["<code>frontend/migrations</code>", "Skema database"], ["<code>docs</code>", "Arsitektur, panduan rilis, dan catatan keputusan"],
+  ["<code>frontend/worker/api/domain.ts</code>", "Aturan status tiket dan validasi data"], ["<code>frontend/worker/api/db.ts</code>", "Kueri database dan antrean pekerjaan"], ["<code>frontend/worker/api/integrations.ts</code>", "Gemini, Telegram, dan Resend"], ["<code>frontend/migrations</code>", "Skema database"], ["<code>docs</code>", "Arsitektur, panduan rilis, catatan keputusan, dan dokumen ini (tampil di /docs)"],
 ])}
 <h3>5.3 Rancangan database</h3>
 ${mm(`erDiagram
