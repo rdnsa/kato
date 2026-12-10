@@ -59,6 +59,8 @@ const png = (name, w, h, content) => {
 for (const dir of ["bpmn", "svg", "png", "pdf"]) { rmSync(dir, { recursive: true, force: true }); mkdirSync(dir); }
 for (const [name, d] of Object.entries(bpmn)) writeFileSync(`bpmn/${name}.bpmn`, d.xml);
 const images = [];
+// Opens the preview dialog; without JavaScript it opens the file in a new tab.
+const view = (g, label, cls = "") => `<a class="lihat ${cls}" href="${g.thumb}" target="_blank" data-title="${g.title}" data-anchor="${g.anchor}" data-files="${g.files.flat().join("|")}"${label === "Lihat" ? ` aria-label="Lihat ${g.title}"` : ""}>${label}</a>`;
 body = body.replace(/(<figure class="(?:wide)?")(><div class="scroll sheet">)(<svg[\s\S]*?<\/svg>)(<\/div><figcaption>Gambar (\d+)\. ([^.,:]+)[^<]*<\/figcaption>)/g, (_, figure, sheet, svg, close, no, title) => {
   const process = svg.match(/<marker id="a-([\w-]+)"/)?.[1];
   const isBpmn = process in bpmn;
@@ -67,13 +69,15 @@ body = body.replace(/(<figure class="(?:wide)?")(><div class="scroll sheet">)(<s
   writeFileSync(file, alone);
   const [, w, h] = alone.match(/width="(\d+)" height="(\d+)"/).map(Number);
   const image = png(file.match(/([^/]+)\.svg$/)[1], w, h, alone);
-  images.push({ title: close.match(/Gambar \d+\. (.+?)\.(?: |<)/)[1], anchor: `#gambar-${no}`, thumb: file, files: [["SVG", file], ["PNG", image], ...(isBpmn ? [["BPMN", `bpmn/${process}.bpmn`]] : [])] });
-  return `${figure} id="gambar-${no}"${sheet}${svg}${close}<p class="unduh"><a href="${file}" target="_blank">Buka ukuran penuh</a><a href="${file}" download>Unduh SVG</a><a href="${image}" download>Unduh PNG</a>${isBpmn ? `<a href="bpmn/${process}.bpmn" download>Unduh BPMN</a>` : ""}</p>`;
+  const g = { title: close.match(/Gambar \d+\. (.+?)\.(?: |<)/)[1], anchor: `#gambar-${no}`, thumb: file, files: [["SVG", file], ["PNG", image], ...(isBpmn ? [["BPMN", `bpmn/${process}.bpmn`]] : [])] };
+  images.push(g);
+  return `${figure} id="gambar-${no}"${sheet}${svg}${close}<p class="unduh">${view(g, "Lihat dan unduh")}</p>`;
 });
 body = body.replace(/(<figure class="shot"><img src="([^"]+)" alt="([^"]+)"[^>]*>.*?<\/figcaption>)/g, (_, shot, src, alt) => {
   const image = png(`layar-${alt.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, 393, 780, `<img src="${src}" width="393" height="780">`);
-  images.push({ title: `Layar: ${alt}`, anchor: "#panduan", thumb: image, files: [["PNG", image]] });
-  return `${shot}<p class="unduh"><a href="${image}" download aria-label="Unduh PNG ${alt}">Unduh PNG</a></p>`;
+  const g = { title: `Layar: ${alt}`, anchor: "#panduan", thumb: image, files: [["PNG", image]] };
+  images.push(g);
+  return `${shot}<p class="unduh">${view(g, "Lihat dan unduh")}</p>`;
 });
 
 const css = `
@@ -96,12 +100,17 @@ code{font:.9em ui-monospace,monospace;overflow-wrap:anywhere}.code{background:va
 .scroll{overflow-x:auto;background:var(--page);border:1px solid var(--line);border-radius:12px;margin:12px 0 20px}
 table{border-collapse:collapse;width:100%;min-width:560px;font-size:15px;line-height:1.5}th,td{text-align:left;vertical-align:top;padding:10px 14px;border-bottom:1px solid var(--line)}tr:last-child td{border-bottom:0}th{font-weight:600;background:var(--tint)}td:first-child{font-weight:500}
 .id{white-space:nowrap}.st{font-weight:600;white-space:nowrap}.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
-.unduh{display:flex;flex-wrap:wrap;gap:0 20px;max-width:none;margin:0}.unduh a,.judul{display:inline-flex;align-items:center;min-height:44px;color:var(--primary);font-size:15px;font-weight:500}#unduhan table{min-width:0}#unduhan td{vertical-align:middle;padding-block:4px}.gambar img{flex:none;width:120px;height:72px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:6px;margin:6px 14px 6px 0}.gambar .unduh a{min-width:44px}figure{scroll-margin-top:64px}
+.unduh{display:flex;flex-wrap:wrap;gap:0 20px;max-width:none;margin:0}.unduh a,.judul{display:inline-flex;align-items:center;min-height:44px;color:var(--primary);font-size:15px;font-weight:500}#unduhan table{min-width:0}#unduhan td{vertical-align:middle;padding-block:4px}.berkas img{flex:none;width:120px;height:72px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:6px;margin:6px 14px 6px 0}.berkas td:nth-child(2){color:var(--muted);font-size:14px}.berkas td:last-child{width:1%}
+.tombol{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:8px;background:var(--page);color:var(--ink);font:500 15px/1.2 Inter,system-ui,sans-serif;text-decoration:none;cursor:pointer}.tombol:hover{border-color:var(--primary)}.tombol[hidden]{display:none}.tombol:focus-visible{outline:2px solid var(--primary);outline-offset:2px}.utama{background:#0069c8;border-color:#0069c8;color:#fff}
+dialog{width:min(1200px,calc(100vw - 24px));height:calc(100dvh - 24px);max-width:none;max-height:none;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--page);color:var(--ink)}dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:rgb(0 0 0/.6)}html:has(dialog[open]){overflow:hidden}
+.atas,.bawah{display:flex;align-items:center;gap:8px;padding:12px 16px}.atas{justify-content:space-between}.atas h2{font-size:18px;margin:0}.bawah{flex-wrap:wrap}#unduh{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.isi{flex:1;min-height:0;overflow:auto;background:#fff;color:#111;border-block:1px solid var(--line)}.isi img{display:block;width:100%;height:100%;object-fit:contain}.isi.besar img{width:auto;height:auto;max-width:none;margin:auto}.isi iframe{display:block;width:100%;height:100%;border:0}.isi p{padding:24px 16px}
+figure{scroll-margin-top:64px}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:0 32px}
 figure{margin:16px 0 28px}figcaption{font-size:14px;color:var(--muted);max-width:80ch}.sheet{background:#fff;color:#111;padding:16px;margin:0 0 8px}.sheet svg{display:block;margin:auto;max-width:100%;height:auto}.sheet:has(svg[viewBox]) svg{min-width:min(100%,900px)}
 .shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px;margin:20px 0}.shot{margin:0}.shot img{width:100%;max-width:280px;height:auto;border:1px solid var(--line);border-radius:12px;display:block;margin-bottom:8px}
 .uat td:nth-child(n+5){min-width:90px}footer{padding-block:40px;color:var(--muted);font-size:14px}
-@media(max-width:700px){.gambar .judul{flex-direction:column;align-items:flex-start;padding-bottom:8px}.gambar img{margin-bottom:4px}.sheet svg{max-width:none!important}.wide .sheet svg{width:1000px}.shots{grid-template-columns:1fr 1fr;gap:16px}}
+@media(max-width:700px){.berkas td:nth-child(2),.berkas th:nth-child(2){display:none}.berkas .judul:has(img){flex-direction:column;align-items:flex-start;padding-bottom:8px}.berkas img{margin-bottom:4px}#unduh{margin-left:0}.sheet svg{max-width:none!important}.wide .sheet svg{width:1000px}.shots{grid-template-columns:1fr 1fr;gap:16px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 @page{size:A4;margin:16mm 14mm}@page lebar{size:A4 landscape;margin:12mm}
 @media print{.unduh,#unduhan{display:none}body{background:#fff;font-size:10.5pt}nav{position:static;border:0}nav div{flex-direction:column;padding:0}nav a{padding:3px 0;min-height:0}header,main,footer{max-width:none;padding-inline:0}section{break-before:page;padding-top:0}
@@ -109,11 +118,42 @@ h2,h3,h4{break-after:avoid}tr,figure,.shot{break-inside:avoid}thead{display:tabl
 figure.wide,.lebar{page:lebar;margin:0}.lebar h3{margin-top:0}figure.wide .sheet{border:0;padding:0}figure.wide .sheet svg{width:100%;max-height:160mm;min-width:0!important}.lebar figure.wide .sheet svg{max-height:150mm}.lebar:has(h2) figure.wide .sheet svg{max-height:125mm}figure:not(.wide) .sheet svg{max-height:215mm;width:auto;min-width:0!important}.shots{grid-template-columns:repeat(4,1fr);gap:10px}}
 `;
 const pdfs = [["Dokumentasi lengkap", "dokumentasi-kato.pdf", "#prd"], ...chapters.map((c, i) => [c.title, `pdf/${i + 1}-${c.id}.pdf`, `#${c.id}`])];
-const downloads = () => `<section id="unduhan"><h2>Lihat dan unduh</h2><p>Baca langsung di halaman ini, atau unduh berkasnya. Dokumen tersedia sebagai PDF, dan gambar sebagai SVG atau PNG.</p><h3>Dokumen</h3><div class="scroll"><table><thead><tr><th>Dokumen</th><th>Berkas</th></tr></thead><tbody>${pdfs
-  .map(([title, file, anchor]) => `<tr><td><a class="judul" href="${anchor}">${title}</a></td><td><p class="unduh"><a href="${file}" target="_blank" aria-label="Lihat PDF ${title}">Lihat PDF</a><a href="${file}" download aria-label="Unduh PDF ${title}">Unduh (${(statSync(file).size / 1e6).toFixed(1).replace(".", ",")} MB)</a></p></td></tr>`)
-  .join("")}</tbody></table></div><h3>Gambar</h3><p>Pilih PNG untuk Word dan PowerPoint, SVG untuk Figma dan cetak besar, atau BPMN untuk mengedit alurnya di bpmn.io.</p><div class="scroll"><table class="gambar"><thead><tr><th>Gambar</th><th>Unduh</th></tr></thead><tbody>${images
-  .map((g) => `<tr><td><a class="judul" href="${g.anchor}"><img src="${g.thumb}" alt="" width="120" height="72" loading="lazy">${g.title}</a></td><td><p class="unduh">${g.files.map(([kind, f]) => `<a href="${f}" download aria-label="Unduh ${kind} ${g.title}">${kind}</a>`).join("")}</p></td></tr>`)
-  .join("")}</tbody></table></div></section>`;
+const size = (file) => `${(statSync(file).size / 1e6).toFixed(1).replace(".", ",")} MB`;
+const rows = (list, label) => `<div class="scroll"><table class="berkas"><thead><tr><th>${label}</th><th>Format</th><th>Pratinjau</th></tr></thead><tbody>${list
+  .map((g) => `<tr><td>${view(g, `${g.thumb.endsWith(".pdf") ? "" : `<img src="${g.thumb}" alt="" width="120" height="72" loading="lazy">`}${g.title}`, "judul")}</td><td>${g.files.map(([kind]) => kind).join(", ")}</td><td>${view(g, "Lihat", "tombol")}</td></tr>`)
+  .join("")}</tbody></table></div>`;
+const downloads = () => `<section id="unduhan"><h2>Lihat dan unduh</h2><p>Tekan Lihat untuk membuka pratinjau. Tombol unduh ada di dalamnya.</p><h3>Dokumen</h3>${rows(pdfs.map(([title, file, anchor]) => ({ title, anchor, thumb: file, files: [[`PDF (${size(file)})`, file]] })), "Dokumen")}<h3>Gambar</h3><p>Pilih PNG untuk Word dan PowerPoint, SVG untuk Figma dan cetak besar, atau BPMN untuk mengedit alurnya di bpmn.io.</p>${rows(images, "Gambar")}</section>
+<dialog id="pratinjau" aria-labelledby="pratinjau-judul"><div class="atas"><h2 id="pratinjau-judul"></h2><button type="button" class="tombol" id="tutup">Tutup</button></div><div class="isi" tabindex="0" aria-label="Isi pratinjau"></div><div class="bawah"><button type="button" class="tombol" id="zoom">Perbesar</button><a class="tombol" id="baca">Baca di halaman</a><span id="unduh"></span></div></dialog>
+<script>
+const dialog = document.getElementById("pratinjau"), isi = dialog.querySelector(".isi"), zoom = document.getElementById("zoom"), baca = document.getElementById("baca");
+document.addEventListener("click", (event) => {
+  const link = event.target.closest("a.lihat");
+  if (!link || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  event.preventDefault();
+  const { title, anchor, files } = link.dataset, href = link.getAttribute("href"), pdf = href.endsWith(".pdf");
+  document.getElementById("pratinjau-judul").textContent = title;
+  // In a frame, Android downloads a PDF and iPhone shows only its first page.
+  const view = document.createElement(!pdf ? "img" : navigator.pdfViewerEnabled && !matchMedia("(pointer: coarse)").matches ? "iframe" : "p");
+  if (view.tagName === "P") view.textContent = "PDF tidak dapat ditampilkan di jendela ini pada perangkat Anda. Tekan Baca di halaman untuk melihat isi yang sama, atau unduh PDF-nya.";
+  else { view.src = href; view[pdf ? "title" : "alt"] = title; }
+  isi.replaceChildren(view);
+  isi.classList.remove("besar");
+  zoom.hidden = pdf; zoom.textContent = "Perbesar";
+  baca.href = anchor;
+  const parts = files.split("|"), buttons = [];
+  for (let i = 0; i < parts.length; i += 2) {
+    const a = document.createElement("a");
+    a.className = "tombol utama"; a.href = parts[i + 1]; a.download = ""; a.textContent = "Unduh " + parts[i];
+    buttons.push(a);
+  }
+  document.getElementById("unduh").replaceChildren(...buttons);
+  dialog.showModal();
+});
+zoom.onclick = () => { zoom.textContent = isi.classList.toggle("besar") ? "Paskan ke layar" : "Perbesar"; };
+baca.onclick = document.getElementById("tutup").onclick = () => dialog.close();
+dialog.onclick = (event) => { if (event.target === dialog) dialog.close(); };
+dialog.onclose = () => isi.replaceChildren();
+</script>`;
 const html = (top = "", content = body) => `<title>Dokumentasi KATO</title>
 <meta name="claude:search" content="Dokumentasi KATO: PRD, BPMN, DFD, UML, teknis, panduan, pengujian">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -132,6 +172,6 @@ const site = full(html(downloads()));
 writeFileSync("dokumentasi-kato.html", site);
 // The Artifact host adds its own document skeleton and cannot serve the download files.
 if (process.argv[2]) writeFileSync(process.argv[2], html("", body.replace(/<p class="unduh">.*?<\/p>/g, "")));
-for (const [, f] of site.matchAll(/href="((?:bpmn|svg|png|pdf)\/[^"]+)"/g)) if (!existsSync(f)) throw new Error(`Berkas unduhan tidak ada: ${f}`);
+for (const [, f] of site.matchAll(/["|]((?:bpmn|svg|png|pdf)\/[^"|]+)/g)) if (!existsSync(f)) throw new Error(`Berkas unduhan tidak ada: ${f}`);
 rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
 console.log(`HTML ${Math.round(site.length / 1024)} KB, ${svgs.length} diagram Mermaid, ${Object.keys(bpmn).length} file BPMN`);
