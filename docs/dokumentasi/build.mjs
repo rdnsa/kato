@@ -1,4 +1,4 @@
-// Builds dokumentasi-kato.html, dokumentasi-kato.pdf and bpmn/*.bpmn. Run: node build.mjs
+// Builds dokumentasi-kato.html, dokumentasi-kato.pdf, bpmn/*.bpmn and bpmn/*.svg. Run: node build.mjs
 // Needs google-chrome and internet access (Mermaid and the Inter font are fetched at build time).
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -87,6 +87,11 @@ writeFileSync("dokumentasi-kato.html", full);
 if (process.argv[2]) writeFileSync(process.argv[2], html);
 chrome("--no-pdf-header-footer", "--print-to-pdf=dokumentasi-kato.pdf", page("print.html", full.replace('<html lang="id">', '<html lang="id" data-theme="light">')));
 mkdirSync("bpmn", { recursive: true });
-for (const [name, d] of Object.entries(bpmn)) writeFileSync(`bpmn/${name}.bpmn`, d.xml);
+// Standalone SVGs need a namespace, a height and their own white background; Arial covers Word and Inkscape without Inter.
+const standalone = (s) => s.replace(/^<svg viewBox="0 0 (\d+) (\d+)" width="\d+"([^>]*)>/, (_, w, h, rest) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"${rest.replace("system-ui", "Arial")}><rect width="${w}" height="${h}" fill="#fff"/>`);
+for (const [name, d] of Object.entries(bpmn)) {
+  writeFileSync(`bpmn/${name}.bpmn`, d.xml);
+  writeFileSync(`bpmn/${name}.svg`, standalone(d.svg));
+}
 rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
 console.log(`HTML ${Math.round(full.length / 1024)} KB, ${svgs.length} diagram Mermaid, ${Object.keys(bpmn).length} file BPMN`);

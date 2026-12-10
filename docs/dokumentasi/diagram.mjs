@@ -139,7 +139,7 @@ const models = [
     lanes: [["Pelapor", 160], ["Sistem KATO", 410]],
     nodes: [
       ["s", "start", 85, 85, "Menemukan masalah", { lw: 10 }], ["a1", "user", 210, 85, "Memindai QR atau memilih lokasi toilet"], ["a2", "user", 380, 85, "Menulis keluhan dan mengambil foto"],
-      ["g1", "gw", 380, 245, "Lengkap?", { lp: [0, 42, "middle"] }], ["b1", "service", 550, 245, "Membuat tiket dan nomor laporan"], ["b2", "service", 720, 245, "AI memeriksa laporan"],
+      ["g1", "gw", 380, 245, "Lengkap?", { lp: [0, 42, "middle"] }], ["b1", "service", 550, 245, "Membuat tiket dan nomor laporan"], ["b2", "service", 720, 245, "AI menilai laporan"],
       ["x", "error", 720, 277, "AI tidak tersedia", { on: "b2", lp: [24, 24, "start"], lw: 10 }], ["e4", "endmsg", 720, 480, "Eskalasi (ke to-be 2)", { lw: 14 }],
       ["g2", "gw", 880, 245, "Hasil?", { lp: [-30, -26, "middle"] }], ["a3", "user", 880, 85, "Melihat alasan penolakan"], ["e1", "end", 1030, 85, "Ditolak"],
       ["b3", "service", 880, 375, "Menautkan ke tiket induk"], ["e2", "end", 880, 480, "Duplikat"],
@@ -154,7 +154,7 @@ const models = [
     id: "to-be-2-penanganan", name: "To-be 2: penugasan, eskalasi, dan penyelesaian", w: 1370,
     lanes: [["Petugas", 160], ["Sistem KATO", 300], ["Supervisor", 130]],
     nodes: [
-      ["s1", "msg", 85, 240, "Tugas siap (dari to-be 1)", { lw: 11 }], ["a1", "service", 220, 240, "Mengirim tugas lewat Telegram"], ["x", "error", 265, 272, "Gagal terkirim", { on: "a1", lp: [24, 26, "start"], lw: 8 }],
+      ["s1", "msg", 85, 240, "Tugas siap (dari to-be 1)", { lw: 11 }], ["a1", "service", 220, 240, "Mengirim tugas via Telegram"], ["x", "error", 265, 272, "Gagal terkirim", { on: "a1", lp: [24, 26, "start"], lw: 8 }],
       ["p1", "user", 220, 90, "Menerima pesan tugas"], ["g1", "gw", 400, 90, "Respons dalam 10 menit?"],
       ["a4", "service", 400, 385, "Mengirim eskalasi ke supervisor"], ["s2", "msg", 540, 385, "Eskalasi (dari to-be 1)", { lw: 14 }], ["v1", "user", 400, 525, "Memilih petugas yang sama atau pengganti"],
       ["a3", "service", 570, 240, "Mencatat waktu mulai, mengirim tautan bukti"], ["p2", "task", 720, 90, "Membersihkan toilet"], ["p3", "user", 880, 90, "Mengambil foto bukti dengan kamera"], ["g2", "gw", 1030, 90, "Foto sudah baik?", { lp: [34, -14, "start"] }],

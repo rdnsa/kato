@@ -8,7 +8,7 @@
 <userTask id="a2" name="Menulis keluhan dan mengambil foto"><incoming>f1</incoming><incoming>f3</incoming><outgoing>f2</outgoing></userTask>
 <exclusiveGateway id="g1" name="Lengkap?"><incoming>f2</incoming><outgoing>f3</outgoing><outgoing>f4</outgoing></exclusiveGateway>
 <serviceTask id="b1" name="Membuat tiket dan nomor laporan"><incoming>f4</incoming><outgoing>f5</outgoing></serviceTask>
-<serviceTask id="b2" name="AI memeriksa laporan"><incoming>f5</incoming><outgoing>f7</outgoing></serviceTask>
+<serviceTask id="b2" name="AI menilai laporan"><incoming>f5</incoming><outgoing>f7</outgoing></serviceTask>
 <boundaryEvent id="x" name="AI tidak tersedia" attachedToRef="b2"><outgoing>f6</outgoing><errorEventDefinition/></boundaryEvent>
 <endEvent id="e4" name="Eskalasi (ke to-be 2)"><incoming>f6</incoming><messageEventDefinition/></endEvent>
 <exclusiveGateway id="g2" name="Hasil?"><incoming>f7</incoming><outgoing>f8</outgoing><outgoing>f10</outgoing><outgoing>f12</outgoing></exclusiveGateway>

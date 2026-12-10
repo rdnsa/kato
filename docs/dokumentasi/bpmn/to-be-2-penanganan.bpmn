@@ -4,7 +4,7 @@
 <process id="process" isExecutable="false">
 <laneSet id="lanes"><lane id="lane0" name="Petugas"><flowNodeRef>p1</flowNodeRef><flowNodeRef>g1</flowNodeRef><flowNodeRef>p2</flowNodeRef><flowNodeRef>p3</flowNodeRef><flowNodeRef>g2</flowNodeRef></lane><lane id="lane1" name="Sistem KATO"><flowNodeRef>s1</flowNodeRef><flowNodeRef>a1</flowNodeRef><flowNodeRef>x</flowNodeRef><flowNodeRef>a4</flowNodeRef><flowNodeRef>s2</flowNodeRef><flowNodeRef>a3</flowNodeRef><flowNodeRef>a5</flowNodeRef><flowNodeRef>g3</flowNodeRef><flowNodeRef>a6</flowNodeRef><flowNodeRef>e</flowNodeRef></lane><lane id="lane2" name="Supervisor"><flowNodeRef>v1</flowNodeRef></lane></laneSet>
 <startEvent id="s1" name="Tugas siap (dari to-be 1)"><outgoing>f0</outgoing><messageEventDefinition/></startEvent>
-<serviceTask id="a1" name="Mengirim tugas lewat Telegram"><incoming>f0</incoming><incoming>f8</incoming><outgoing>f1</outgoing></serviceTask>
+<serviceTask id="a1" name="Mengirim tugas via Telegram"><incoming>f0</incoming><incoming>f8</incoming><outgoing>f1</outgoing></serviceTask>
 <boundaryEvent id="x" name="Gagal terkirim" attachedToRef="a1"><outgoing>f3</outgoing><errorEventDefinition/></boundaryEvent>
 <userTask id="p1" name="Menerima pesan tugas"><incoming>f1</incoming><outgoing>f2</outgoing></userTask>
 <exclusiveGateway id="g1" name="Respons dalam 10 menit?"><incoming>f2</incoming><outgoing>f4</outgoing><outgoing>f5</outgoing></exclusiveGateway>
