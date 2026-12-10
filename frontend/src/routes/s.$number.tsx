@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Check } from "lucide-react";
+import { Check, LoaderCircle } from "lucide-react";
 import { api, errorMessage, unwrap, type Schemas } from "../api/client";
 import { AppHeader, BackNav, Footnote, Screen } from "../components/brand";
 import { Badge, ButtonLink, Notice, Skeleton } from "../components/ui";
@@ -13,6 +13,13 @@ export const Route = createFileRoute("/s/$number")({
 
 const FINAL: Schemas["TicketStatus"][] = ["resolved", "rejected", "duplicate"];
 
+/** The step in progress for each open status; 5 means every step is done. */
+const CURRENT_STEP: Partial<Record<Schemas["TicketStatus"], number>> = { validating: 1, awaiting_acceptance: 2, escalated: 2, in_progress: 3, resolved: 5 };
+const WAITING: Partial<Record<Schemas["TicketStatus"], string>> = {
+  awaiting_acceptance: "Menunggu petugas menerima tugas",
+  escalated: "Menunggu supervisor menunjuk petugas",
+};
+
 /** Where the reporter lands after sending; it refreshes itself until the ticket is closed. */
 function ReportStatus() {
   const navigate = useNavigate();
@@ -20,7 +27,7 @@ function ReportStatus() {
   const status = useQuery({
     queryKey: ["report-status", number],
     queryFn: () => unwrap(api.GET("/api/v1/reports/{number}", { params: { path: { number } } })),
-    refetchInterval: (query) => (query.state.data && FINAL.includes(query.state.data.status) ? false : 15_000),
+    refetchInterval: ({ state: { data } }) => (data && FINAL.includes(data.status) ? false : data?.status === "validating" ? 3_000 : 15_000),
   });
 
   return (
@@ -52,17 +59,11 @@ function ReportStatus() {
 
 function StatusBody({ ticket }: { ticket: Schemas["PublicTicketStatus"] }) {
   const current = TICKET_STATUS[ticket.status];
-  const reached = {
-    received: true,
-    validated: ticket.status !== "validating",
-    assigned: ["awaiting_acceptance", "escalated", "in_progress", "resolved"].includes(ticket.status),
-    working: Boolean(ticket.accepted_at),
-    done: ticket.status === "resolved",
-  };
+  const step = CURRENT_STEP[ticket.status] ?? 0;
 
   return (
     <div className="mt-4 flex flex-col gap-6">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2" aria-live="polite">
         <Badge tone={current.tone}>{current.label}</Badge>
         <span className="text-sm text-muted">{ticket.location}</span>
       </div>
@@ -88,33 +89,39 @@ function StatusBody({ ticket }: { ticket: Schemas["PublicTicketStatus"] }) {
 
       {ticket.status !== "rejected" && ticket.status !== "duplicate" && (
         <ol className="flex flex-col" aria-label="Tahap penanganan">
-          <Step done label="Laporan diterima" at={ticket.created_at} />
-          <Step done={reached.validated} label="Diperiksa sistem" note="Foto dan deskripsi dicek otomatis" />
-          <Step done={reached.assigned} label="Diteruskan ke petugas" note="Petugas area menerima pesan Telegram" />
-          <Step done={reached.working} label="Sedang dikerjakan" at={ticket.accepted_at} />
-          <Step done={reached.done} label="Selesai" at={ticket.resolved_at} last />
+          <Step no={0} current={step} label="Laporan diterima" note={formatDateTime(ticket.created_at)} />
+          <Step no={1} current={step} busy label="Diperiksa sistem" note={step === 1 ? "Sedang mengecek foto dan deskripsi. Halaman ini diperbarui otomatis." : "Foto dan deskripsi dicek otomatis"} />
+          <Step no={2} current={step} label="Diteruskan ke petugas" note={WAITING[ticket.status] ?? "Petugas area menerima pesan Telegram"} />
+          <Step no={3} current={step} label="Sedang dikerjakan" note={ticket.accepted_at && `Mulai ${formatDateTime(ticket.accepted_at)}`} />
+          <Step no={4} current={step} label="Selesai" note={ticket.resolved_at && formatDateTime(ticket.resolved_at)} last />
         </ol>
       )}
     </div>
   );
 }
 
-function Step({ done, label, at, note, last }: { done: boolean; label: string; at?: string | null; note?: string; last?: boolean }) {
+type StepProps = { no: number; current: number; label: string; note?: string | null; busy?: boolean; last?: boolean };
+
+/** `busy` marks work the system does itself, so it spins; steps that wait for a person show a still dot. */
+function Step({ no, current, label, note, busy, last }: StepProps) {
+  const done = no < current;
+  const active = no === current;
   return (
-    <li className="relative flex gap-4 pb-6 last:pb-0">
+    <li className="relative flex gap-4 pb-6 last:pb-0" aria-current={active ? "step" : undefined}>
       {!last && <span className={`absolute top-7 left-[13px] h-[calc(100%-28px)] w-0.5 ${done ? "bg-primary" : "bg-line-strong"}`} aria-hidden />}
       <span
-        className={`grid size-7 shrink-0 place-items-center rounded-full border-2 ${done ? "border-primary bg-primary text-white" : "border-line-strong bg-page"}`}
+        className={`grid size-7 shrink-0 place-items-center rounded-full border-2 ${done ? "border-primary bg-primary text-white" : active ? "border-primary bg-page text-primary" : "border-line-strong bg-page"}`}
         aria-hidden
       >
         {done && <Check className="size-4" strokeWidth={3} />}
+        {active && (busy ? <LoaderCircle className="size-4 animate-spin" strokeWidth={3} /> : <span className="size-2.5 rounded-full bg-primary" />)}
       </span>
       <div className="pt-0.5">
-        <p className={`font-semibold ${done ? "text-ink" : "text-muted"}`}>
+        <p className={`font-semibold ${done || active ? "text-ink" : "text-muted"}`}>
           {label}
-          <span className="sr-only">{done ? " (sudah)" : " (belum)"}</span>
+          <span className="sr-only">{done ? " (sudah)" : active ? " (sedang berlangsung)" : " (belum)"}</span>
         </p>
-        {(at || note) && <p className="mt-0.5 text-sm text-muted">{at ? formatDateTime(at) : note}</p>}
+        {note && <p className="mt-0.5 text-sm text-muted">{note}</p>}
       </div>
     </li>
   );
