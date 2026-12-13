@@ -385,7 +385,8 @@ export class App {
     const commit = newCommit(ticket, true);
     commit.photos.push(photo);
     commit.events.push(created);
-    commit.jobs.push({ job: { kind: "validate_ticket", ticket_id: ticket.id }, run_at: now });
+    // Few retries: after them the report is accepted without AI rather than left waiting.
+    commit.jobs.push({ job: { kind: "validate_ticket", ticket_id: ticket.id }, run_at: now, max_attempts: 3 });
     try {
       await this.db.commit(commit);
       return receipt(ticket);
@@ -432,10 +433,8 @@ export class App {
       });
     } catch (e) {
       if (!isLastAttempt) throw e;
-      console.warn(`AI validation of ${ticket.number} exhausted retries, escalating: ${String(e)}`);
-      commit.events.push(tickets.escalate(ticket, "ai_unavailable", this.now()));
-      commit.jobs.push({ job: { kind: "notify_escalation", ticket_id: ticket.id }, run_at: this.now() });
-      return this.db.commit(commit);
+      console.warn(`AI validation of ${ticket.number} exhausted retries, accepting without AI: ${String(e)}`);
+      verdict = { relevant: true, reason: "", duplicate_of: null, categories: ticket.issue_categories, task_suggestion: "" };
     }
 
     const now = this.now();

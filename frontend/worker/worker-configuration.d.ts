@@ -6,7 +6,7 @@ interface __BaseEnv_Env {
 	DB: D1Database;
 	ASSETS: Fetcher;
 	PUBLIC_BASE_URL: "https://kato.rdnsa.workers.dev";
-	GEMINI_MODEL: "gemini-3.5-flash";
+	GEMINI_MODEL: "gemini-3.5-flash-lite";
 	TELEGRAM_BOT_USERNAME: "KatoTestingAgentBot";
 }
 declare namespace Cloudflare {

@@ -70,12 +70,15 @@ const start = (chat: number, link: string) =>
 const tap = (chat: number, message: number, option: number) =>
   hook({ callback_query: { id: "cb", data: String(option), message: { message_id: message, chat: { id: chat, type: "private" } } } });
 let geminiAnswer: Record<string, unknown> = {};
+/** Model names that answer 503 "high demand", as Gemini does under load. */
+const busyModels = new Set<string>();
 const mailed: string[][] = [];
 
 function stubOutbound() {
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
     if (url.includes("generativelanguage.googleapis.com")) {
+      if ([...busyModels].some((m) => url.includes(`/models/${m}:`))) return Response.json({ error: { message: "high demand" } }, { status: 503 });
       return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(geminiAnswer) }] } }] });
     }
     const telegram = /^https:\/\/api\.telegram\.org\/botbot-token\/(\w+)$/.exec(url);
@@ -403,10 +406,10 @@ describe("KATO worker", () => {
     expect((await submit({ device_id })).status).toBe(429);
   });
 
-  it("rejects irrelevant reports with a reason and links duplicates to the first ticket", async () => {
+  it("accepts every report that is not a duplicate and links duplicates to the first ticket", async () => {
     geminiAnswer = { ...valid, relevant: false, reason: "Foto bukan toilet." };
-    const { ticket_number: rejected } = await submit();
-    expect(await json(await call("GET", `/api/v1/reports/${rejected}`))).toMatchObject({ status: "rejected", rejection_reason: "Foto bukan toilet." });
+    const { ticket_number: accepted } = await submit();
+    expect(await status(accepted)).not.toMatch(/validating|rejected/);
 
     geminiAnswer = valid;
     const { ticket_number: parent } = await submit();
@@ -455,16 +458,28 @@ describe("KATO worker", () => {
     expect((await call("GET", `/api/v1/tasks/${/\/t\/([^\s]+)/.exec(first.text)![1]}`)).status).toBe(410);
   });
 
-  it("hands the ticket to the supervisor when the AI keeps failing", async () => {
+  it("falls back to the second model at once when the first is overloaded", async () => {
+    geminiAnswer = valid;
+    busyModels.add("gemini-3.5-flash-lite");
+    try {
+      const { ticket_number } = await submit();
+      expect(await status(ticket_number)).not.toMatch(/validating|rejected/);
+    } finally {
+      busyModels.clear();
+    }
+  });
+
+  it("accepts the report without AI when the AI keeps failing", async () => {
     geminiAnswer = "bukan objek" as never;
     const { ticket_number } = await submit();
     expect(await status(ticket_number)).toBe("validating");
     const id = await ticketId(ticket_number);
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 3; i++) {
       await env.DB.prepare("UPDATE jobs SET run_at = ? WHERE kind = 'validate_ticket' AND completed_at IS NULL").bind(new Date(Date.now() - 1000).toISOString()).run();
       await worker.scheduled({} as never, env);
     }
-    expect(await json(await asAdmin("GET", `tickets/${id}`))).toMatchObject({ status: "escalated", escalation_reason: "ai_unavailable" });
+    expect((await json(await asAdmin("GET", `tickets/${id}`))).escalation_reason).not.toBe("ai_unavailable");
+    expect(await status(ticket_number)).not.toMatch(/validating|rejected/);
   });
 
   it("keeps the ticket history append-only", async () => {

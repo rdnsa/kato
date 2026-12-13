@@ -25,7 +25,7 @@
   "triggers": { "crons": ["* * * * *"] },
   "vars": {
     "PUBLIC_BASE_URL": "https://kato.yvrtz.workers.dev",
-    "GEMINI_MODEL": "gemini-3.5-flash",
+    "GEMINI_MODEL": "gemini-3.5-flash-lite",
     "TELEGRAM_BOT_USERNAME": "KatoTestingAgentBot"
   },
   // Secrets (`wrangler secret put`): APP_SECRET, GEMINI_API_KEYS, SUPERVISOR_SIGNUP_CODE,
