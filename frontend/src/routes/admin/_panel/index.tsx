@@ -64,57 +64,58 @@ function Overview() {
   const open = summary.data?.open.reduce((sum, s) => sum + s.count, 0) ?? 0;
 
   return (
-    <>
-      <SectionTitle aside={escalated.data && <span className="text-sm text-muted tabular">{escalated.data.total} tiket</span>}>
-        Perlu keputusan
-      </SectionTitle>
-      {escalated.isPending && <Skeleton className="h-32" />}
-      {escalated.isError && <Notice tone="danger">{errorMessage(escalated.error)}</Notice>}
-      {escalated.data &&
-        (escalated.data.items.length === 0 ? (
-          <EmptyState title="Tidak ada eskalasi">
-            Tiket yang tidak direspons petugas, ditolak, atau tidak punya PIC akan muncul di sini untuk ditugaskan ulang.
-          </EmptyState>
-        ) : (
-          <div className="grid gap-3 md:grid-cols-2">
-            {escalated.data.items.map((t) => (
-              <TicketCard key={t.id} ticket={t} />
-            ))}
-          </div>
-        ))}
-
-      <SectionTitle>Ringkasan hari ini</SectionTitle>
-      {summary.isPending && <Skeleton className="h-40" />}
-      {summary.isError && <Notice tone="danger">{errorMessage(summary.error)}</Notice>}
-      {summary.data && (
-        <Panel>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <StatTile label="Laporan masuk" value={summary.data.received_today} tone="info" />
-            <StatTile label="Selesai" value={summary.data.resolved_today} tone="success" />
-            <StatTile label="Rata-rata respons" value={formatMinutes(summary.data.avg_response_minutes_7d)} note="7 hari terakhir" />
-            <StatTile label="Rata-rata selesai" value={formatMinutes(summary.data.avg_resolution_minutes_7d)} note="7 hari terakhir" />
-          </div>
-          <p className="mt-5 text-xs font-semibold">Masih terbuka · {open} tiket</p>
-          {summary.data.open.length === 0 ? (
-            <p className="mt-2 text-sm text-muted">Tidak ada tiket terbuka. Semua laporan sudah ditangani.</p>
+    <div className="grid gap-x-8 lg:grid-cols-2">
+      <section>
+        <SectionTitle aside={escalated.data && <span className="text-sm text-muted tabular">{escalated.data.total} tiket</span>}>Perlu keputusan</SectionTitle>
+        {escalated.isPending && <Skeleton className="h-32" />}
+        {escalated.isError && <Notice tone="danger">{errorMessage(escalated.error)}</Notice>}
+        {escalated.data &&
+          (escalated.data.items.length === 0 ? (
+            <EmptyState title="Tidak ada eskalasi">
+              Tiket yang tidak direspons petugas, ditolak, atau tidak punya PIC akan muncul di sini untuk ditugaskan ulang.
+            </EmptyState>
           ) : (
-            <ul className="mt-2 flex flex-wrap gap-2">
-              {summary.data.open.map((s) => (
-                <li key={s.status}>
-                  <Link
-                    to="/admin"
-                    search={{ tab: "keluhan", status: s.status }}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line-strong bg-page px-3.5 text-xs hover:bg-canvas"
-                  >
-                    <span className="font-bold tabular">{s.count}</span> {TICKET_STATUS[s.status].label.toLowerCase()}
-                  </Link>
-                </li>
+            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-1">
+              {escalated.data.items.map((t) => (
+                <TicketCard key={t.id} ticket={t} />
               ))}
-            </ul>
-          )}
-        </Panel>
-      )}
-    </>
+            </div>
+          ))}
+      </section>
+      <section>
+        <SectionTitle>Ringkasan hari ini</SectionTitle>
+        {summary.isPending && <Skeleton className="h-40" />}
+        {summary.isError && <Notice tone="danger">{errorMessage(summary.error)}</Notice>}
+        {summary.data && (
+          <Panel>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-2">
+              <StatTile label="Laporan masuk" value={summary.data.received_today} tone="info" />
+              <StatTile label="Selesai" value={summary.data.resolved_today} tone="success" />
+              <StatTile label="Rata-rata respons" value={formatMinutes(summary.data.avg_response_minutes_7d)} note="7 hari terakhir" />
+              <StatTile label="Rata-rata selesai" value={formatMinutes(summary.data.avg_resolution_minutes_7d)} note="7 hari terakhir" />
+            </div>
+            <p className="mt-5 text-xs font-semibold">Masih terbuka · {open} tiket</p>
+            {summary.data.open.length === 0 ? (
+              <p className="mt-2 text-sm text-muted">Tidak ada tiket terbuka. Semua laporan sudah ditangani.</p>
+            ) : (
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {summary.data.open.map((s) => (
+                  <li key={s.status}>
+                    <Link
+                      to="/admin"
+                      search={{ tab: "keluhan", status: s.status }}
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line-strong bg-page/60 px-3.5 text-xs hover:bg-page/90"
+                    >
+                      <span className="font-bold tabular">{s.count}</span> {TICKET_STATUS[s.status].label.toLowerCase()}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        )}
+      </section>
+    </div>
   );
 }
 
@@ -138,8 +139,7 @@ function Complaints() {
     }),
   );
   const buildings = [...new Set((toilets.data ?? []).map((t) => t.building))].sort();
-  const update = (patch: Partial<DashboardSearch>) =>
-    void navigate({ search: (prev) => ({ ...prev, ...patch, page: undefined }), replace: true });
+  const update = (patch: Partial<DashboardSearch>) => void navigate({ search: (prev) => ({ ...prev, ...patch, page: undefined }), replace: true });
   const pages = tickets.data ? Math.max(1, Math.ceil(tickets.data.total / perPage)) : 1;
 
   return (
@@ -189,7 +189,13 @@ function Complaints() {
           }}
         >
           <div className="flex-1">
-            <Input icon={Search} aria-label="Cari nomor tiket atau isi keluhan" placeholder="Cari nomor tiket atau isi keluhan" value={q} onChange={(e) => setQ(e.target.value)} />
+            <Input
+              icon={Search}
+              aria-label="Cari nomor tiket atau isi keluhan"
+              placeholder="Cari nomor tiket atau isi keluhan"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
           </div>
           <Button type="submit" variant="secondary" className="min-h-12">
             Cari
@@ -228,7 +234,7 @@ function Complaints() {
         (tickets.data.items.length === 0 ? (
           <EmptyState title="Tidak ada keluhan yang cocok">Ubah rentang tanggal atau hapus filter untuk melihat keluhan lain.</EmptyState>
         ) : (
-          <div className={`grid gap-3 md:grid-cols-2 ${tickets.isPlaceholderData ? "opacity-60" : ""}`}>
+          <div className={`grid gap-3 md:grid-cols-2 xl:grid-cols-3 ${tickets.isPlaceholderData ? "opacity-60" : ""}`}>
             {tickets.data.items.map((t) => (
               <TicketCard key={t.id} ticket={t} />
             ))}
@@ -236,7 +242,12 @@ function Complaints() {
         ))}
       {pages > 1 && (
         <nav className="mt-5 flex items-center justify-between gap-3" aria-label="Halaman">
-          <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => void navigate({ search: (p) => ({ ...p, page: page - 1 > 1 ? page - 1 : undefined }) })}>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={page <= 1}
+            onClick={() => void navigate({ search: (p) => ({ ...p, page: page - 1 > 1 ? page - 1 : undefined }) })}
+          >
             Sebelumnya
           </Button>
           <span className="text-sm text-muted tabular">
@@ -263,7 +274,7 @@ function StaffPerformance() {
 
   return (
     <>
-      <div className="mt-6">
+      <div className="mt-6 lg:max-w-md">
         <Segmented label="Periode" value={period} options={PERIODS} onChange={setPeriod} />
       </div>
       <SectionTitle>Kinerja petugas</SectionTitle>
@@ -273,9 +284,9 @@ function StaffPerformance() {
         (recap.data.by_staff.length === 0 ? (
           <EmptyState title="Belum ada penugasan pada periode ini">Penugasan muncul setelah laporan lolos validasi dan diteruskan ke petugas.</EmptyState>
         ) : (
-          <ul className="grid gap-3 md:grid-cols-2">
+          <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {recap.data.by_staff.map((s) => (
-              <li key={s.staff_id} className="rounded-card border border-line bg-page p-4">
+              <li key={s.staff_id} className="glass rounded-card p-4">
                 <div className="flex items-baseline justify-between gap-3">
                   <p className="font-semibold">{s.name}</p>
                   <p className="text-xs text-muted">Respons rata-rata {formatMinutes(s.avg_response_minutes)}</p>
@@ -288,7 +299,7 @@ function StaffPerformance() {
                     ["Ditolak", s.declined],
                     ["Lewat", s.expired],
                   ].map(([label, value]) => (
-                    <div key={label} className="flex flex-col-reverse rounded-lg bg-canvas px-1 py-2">
+                    <div key={label} className="flex flex-col-reverse rounded-lg bg-ink/[0.04] px-1 py-2">
                       <dt className="text-[11px] text-muted">{label}</dt>
                       <dd className={`text-lg font-bold tabular ${label === "Lewat" && Number(value) > 0 ? "text-danger" : ""}`}>{value}</dd>
                     </div>

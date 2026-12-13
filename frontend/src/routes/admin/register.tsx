@@ -30,8 +30,7 @@ function Register() {
     },
   });
 
-  const fieldError = (field: string) =>
-    register.error instanceof ApiError && register.error.field === field ? register.error.message : null;
+  const fieldError = (field: string) => (register.error instanceof ApiError && register.error.field === field ? register.error.message : null);
   const generalError = register.isError && !(register.error instanceof ApiError && register.error.field);
 
   return (
@@ -50,22 +49,64 @@ function Register() {
         </Field>
         <Field label="E-mail" error={fieldError("email")} hint="Rekap bulanan dikirim ke alamat ini.">
           {({ id, describedBy, invalid }) => (
-            <Input id={id} aria-describedby={describedBy} invalid={invalid} icon={Mail} type="email" autoComplete="email" inputMode="email" required value={form.email} onChange={set("email")} placeholder="nama@upi.edu" />
+            <Input
+              id={id}
+              aria-describedby={describedBy}
+              invalid={invalid}
+              icon={Mail}
+              type="email"
+              autoComplete="email"
+              inputMode="email"
+              required
+              value={form.email}
+              onChange={set("email")}
+              placeholder="nama@upi.edu"
+            />
           )}
         </Field>
         <Field label="Nomor HP" error={fieldError("whatsapp")} hint="Untuk kontak. Notifikasi dihubungkan lewat Telegram setelah masuk.">
           {({ id, describedBy, invalid }) => (
-            <Input id={id} aria-describedby={describedBy} invalid={invalid} icon={Phone} type="tel" autoComplete="tel" inputMode="tel" required value={form.whatsapp} onChange={set("whatsapp")} placeholder="08xxxxxxxxxx" />
+            <Input
+              id={id}
+              aria-describedby={describedBy}
+              invalid={invalid}
+              icon={Phone}
+              type="tel"
+              autoComplete="tel"
+              inputMode="tel"
+              required
+              value={form.whatsapp}
+              onChange={set("whatsapp")}
+              placeholder="08xxxxxxxxxx"
+            />
           )}
         </Field>
         <Field label="Kata sandi" error={fieldError("password")} hint="Minimal 10 karakter.">
           {({ id, describedBy, invalid }) => (
-            <PasswordInput id={id} aria-describedby={describedBy} invalid={invalid} autoComplete="new-password" required minLength={10} value={form.password} onChange={set("password")} />
+            <PasswordInput
+              id={id}
+              aria-describedby={describedBy}
+              invalid={invalid}
+              autoComplete="new-password"
+              required
+              minLength={10}
+              value={form.password}
+              onChange={set("password")}
+            />
           )}
         </Field>
         <Field label="Kode pendaftaran" error={fieldError("signup_code")}>
           {({ id, describedBy, invalid }) => (
-            <Input id={id} aria-describedby={describedBy} invalid={invalid} icon={KeyRound} autoComplete="off" required value={form.signup_code} onChange={set("signup_code")} />
+            <Input
+              id={id}
+              aria-describedby={describedBy}
+              invalid={invalid}
+              icon={KeyRound}
+              autoComplete="off"
+              required
+              value={form.signup_code}
+              onChange={set("signup_code")}
+            />
           )}
         </Field>
         {generalError && <Notice tone="danger">{errorMessage(register.error)}</Notice>}
@@ -74,7 +115,7 @@ function Register() {
         </Button>
         <p className="text-center text-sm text-muted">
           Sudah punya akun?{" "}
-          <Link to="/admin/login" className="font-medium text-primary underline-offset-4 hover:underline">
+          <Link to="/admin/login" className="font-medium text-primary-pressed underline-offset-4 hover:underline">
             Masuk
           </Link>
         </p>

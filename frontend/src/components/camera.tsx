@@ -13,9 +13,7 @@ function toJpeg(source: CanvasImageSource, width: number, height: number): Promi
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
   canvas.getContext("2d")!.drawImage(source, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("encode failed"))), "image/jpeg", 0.82),
-  );
+  return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("encode failed"))), "image/jpeg", 0.82));
 }
 
 type Stage = "starting" | "live" | "review" | "fallback";
@@ -128,21 +126,14 @@ export function CameraCapture({ onConfirm, onClose, confirmLabel = "Kirim foto" 
 
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label="Kamera" className="fixed inset-0 z-50 bg-black text-page">
-      <video
-        ref={videoRef}
-        playsInline
-        muted
-        className={`absolute inset-0 size-full object-cover ${stage === "live" ? "" : "invisible"}`}
-      />
-      {photo && stage === "review" && (
-        <img src={photo.url} alt="Pratinjau foto yang baru diambil" className="absolute inset-0 size-full object-cover" />
-      )}
+      <video ref={videoRef} playsInline muted className={`absolute inset-0 size-full object-cover ${stage === "live" ? "" : "invisible"}`} />
+      {photo && stage === "review" && <img src={photo.url} alt="Pratinjau foto yang baru diambil" className="absolute inset-0 size-full object-cover" />}
 
       <button
         type="button"
         onClick={onClose}
         disabled={busy}
-        className="absolute top-[max(1rem,env(safe-area-inset-top))] left-4 grid size-11 place-items-center rounded-full bg-page text-ink shadow-[0_4px_16px_rgb(0_0_0/0.25)]"
+        className="absolute top-[max(1rem,env(safe-area-inset-top))] left-4 grid size-11 place-items-center rounded-full glass-dark"
         aria-label="Kembali"
       >
         <ChevronLeft className="size-6" />
@@ -151,7 +142,10 @@ export function CameraCapture({ onConfirm, onClose, confirmLabel = "Kirim foto" 
       {stage === "live" && torch !== null && <TorchButton on={torch} onToggle={() => void toggleTorch(!torch)} />}
 
       {flash && (
-        <div role="status" className="anim-toast absolute inset-x-4 top-[max(4.5rem,calc(env(safe-area-inset-top)+3.5rem))] mx-auto flex max-w-sm items-center gap-2.5 rounded-full bg-success/90 px-4 py-3 text-sm font-medium backdrop-blur">
+        <div
+          role="status"
+          className="anim-toast absolute inset-x-4 top-[max(4.5rem,calc(env(safe-area-inset-top)+3.5rem))] mx-auto flex max-w-sm items-center gap-2.5 rounded-full bg-success/90 px-4 py-3 text-sm font-medium backdrop-blur"
+        >
           <CircleCheck className="size-5" aria-hidden /> Foto berhasil diambil
         </div>
       )}
@@ -209,7 +203,7 @@ export function CameraCapture({ onConfirm, onClose, confirmLabel = "Kirim foto" 
 
       {stage === "review" && (
         <div className="safe-bottom absolute inset-x-0 bottom-0 flex justify-center px-6">
-          <div className="anim-rise w-full max-w-xs rounded-xl bg-page p-3.5 text-ink shadow-[0_4px_12px_rgb(0_0_0/0.1)]">
+          <div className="anim-rise w-full max-w-xs glass-float rounded-card p-3.5 text-ink [--glass-alpha:0.82]">
             <p className="px-2 pt-1 pb-3 text-sm">Pastikan foto jelas dan seluruh kondisi toilet terlihat.</p>
             {error && (
               <p role="alert" className="mx-1 mb-3 rounded-xl bg-danger/10 px-3 py-2 text-sm text-danger">
@@ -225,12 +219,7 @@ export function CameraCapture({ onConfirm, onClose, confirmLabel = "Kirim foto" 
               {busy && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
               {busy ? "Mengirim…" : confirmLabel}
             </button>
-            <button
-              type="button"
-              onClick={retake}
-              disabled={busy}
-              className="mt-2 min-h-12 w-full rounded-lg bg-ink/[0.05] font-medium text-danger disabled:opacity-50"
-            >
+            <button type="button" onClick={retake} disabled={busy} className="mt-2 min-h-12 w-full rounded-lg bg-ink/[0.05] font-medium text-danger disabled:opacity-50">
               Foto ulang
             </button>
           </div>
@@ -267,7 +256,7 @@ export function TorchButton({ on, onToggle }: { on: boolean; onToggle: () => voi
       aria-pressed={on}
       aria-label={on ? "Matikan lampu kilat" : "Nyalakan lampu kilat"}
       className={`absolute top-[max(1rem,env(safe-area-inset-top))] right-4 z-10 grid size-11 place-items-center rounded-full shadow-[0_4px_12px_rgb(0_0_0/0.2)] transition-colors duration-200 ${
-        on ? "bg-warning-tint text-ink" : "bg-page text-ink"
+        on ? "bg-warning-tint text-ink" : "glass-dark"
       }`}
     >
       {on ? <Zap className="size-5" fill="currentColor" aria-hidden /> : <ZapOff className="size-5" aria-hidden />}

@@ -14,10 +14,12 @@ const settingsQuery = { queryKey: ["settings"], queryFn: () => unwrap(api.GET("/
 
 export function SettingsSection() {
   return (
-    <>
+    <div className="form-and-list">
       <TelegramPanel />
-      <OperationalSettingsForm />
-    </>
+      <div>
+        <OperationalSettingsForm />
+      </div>
+    </div>
   );
 }
 
@@ -104,8 +106,7 @@ function SettingsForm({ initial }: { initial: Settings }) {
       toast("Pengaturan disimpan");
     },
   });
-  const fieldError = (field: string) =>
-    save.error instanceof ApiError && save.error.field?.endsWith(field) ? save.error.message : undefined;
+  const fieldError = (field: string) => (save.error instanceof ApiError && save.error.field?.endsWith(field) ? save.error.message : undefined);
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
 
   return (

@@ -42,7 +42,7 @@ function useQueuedReportsFlush() {
 function NotFound() {
   return (
     <Screen>
-      <main className="flex flex-1 flex-col justify-center gap-4">
+      <main className="pane flex flex-1 flex-col my-3 justify-center gap-4">
         <h1 className="text-title font-semibold">Halaman tidak ditemukan</h1>
         <p className="text-muted">Tautan ini mungkin salah ketik atau sudah tidak berlaku.</p>
         <ButtonLink to="/" variant="secondary" className="self-start">
@@ -58,7 +58,7 @@ function NotFound() {
 function RouteError({ error, reset }: ErrorComponentProps) {
   return (
     <Screen>
-      <main className="flex flex-1 flex-col justify-center gap-4">
+      <main className="pane flex flex-1 flex-col my-3 justify-center gap-4">
         <h1 className="text-title font-semibold">Halaman gagal dimuat</h1>
         <p className="text-muted">Coba muat ulang. Kalau masih gagal, laporkan ke administrator dengan pesan berikut.</p>
         <p className="rounded-lg bg-ink/[0.04] px-4 py-3 text-sm break-words">{error instanceof Error ? error.message : String(error)}</p>

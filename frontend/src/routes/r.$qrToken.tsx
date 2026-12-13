@@ -34,12 +34,10 @@ function ScannedReport() {
     return (
       <Screen>
         <AppHeader action={<BackNav fallback="/lapor" />} />
-        <main className="flex flex-1 flex-col gap-4 pt-8">
+        <main className="pane flex flex-1 flex-col gap-4 pt-6">
           <h1 className="text-title font-semibold">QR tidak bisa dipakai</h1>
           <Notice tone="danger">{errorMessage(toilet.error)}</Notice>
-          <p className="text-sm text-muted">
-            Stiker ini mungkin sudah diganti. Coba pindai QR lain di toilet yang sama, atau sampaikan ke petugas kebersihan.
-          </p>
+          <p className="text-sm text-muted">Stiker ini mungkin sudah diganti. Coba pindai QR lain di toilet yang sama, atau sampaikan ke petugas kebersihan.</p>
           <div className="flex flex-wrap gap-2">
             <ButtonLink to="/scan" variant="secondary">
               Pindai ulang

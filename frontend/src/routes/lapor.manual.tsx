@@ -63,75 +63,81 @@ function ManualReport() {
   return (
     <Screen>
       <AppHeader action={<BackNav fallback="/lapor" />} />
-      <main className="flex flex-1 flex-col pt-4">
-        <h1 className="text-display font-semibold">Pilih lokasi toilet</h1>
-        <p className="mt-2 text-[15px] leading-relaxed text-muted">Pilih gedung, lantai, lalu toilet yang ingin kamu laporkan.</p>
-
-        {list.isPending && <Skeleton className="mt-6 h-56" />}
-        {list.isError && (
-          <div className="mt-6 flex flex-col gap-3">
-            <Notice tone="danger">{errorMessage(list.error)}</Notice>
-            <Button variant="secondary" className="self-start" onClick={() => void list.refetch()}>
-              Coba lagi
-            </Button>
+      <main className="pane flex flex-1 flex-col pt-6 lg:justify-center">
+        <div className="split">
+          <div>
+            <h1 className="text-display font-semibold">Pilih lokasi toilet</h1>
+            <p className="mt-2 text-[15px] leading-relaxed text-muted lg:mt-4 lg:text-lg">Pilih gedung, lantai, lalu toilet yang ingin kamu laporkan.</p>
           </div>
-        )}
 
-        {list.data && (
-          <div className="mt-6 flex flex-col gap-6">
-            <Step n={1} title="Gedung" done={building ? building : undefined} onEdit={building ? () => (setBuilding(""), setFloor(""), setToiletId("")) : undefined}>
-              <div className="flex flex-col gap-2">
-                {buildings.map((b) => (
-                  <ChoiceCard key={b} name="building" checked={false} onSelect={() => chooseBuilding(b)}>
-                    <Building2 className="size-5 shrink-0 text-primary" strokeWidth={1.75} aria-hidden />
-                    <span className="min-w-0 flex-1 truncate font-medium">{b}</span>
-                    <ChevronRight className="size-4 shrink-0 text-ink/35" aria-hidden />
-                  </ChoiceCard>
-                ))}
+          <div className="split-side">
+            {list.isPending && <Skeleton className="mt-6 h-56" />}
+            {list.isError && (
+              <div className="mt-6 flex flex-col gap-3">
+                <Notice tone="danger">{errorMessage(list.error)}</Notice>
+                <Button variant="secondary" className="self-start" onClick={() => void list.refetch()}>
+                  Coba lagi
+                </Button>
               </div>
-            </Step>
-
-            {building && (
-              <Step n={2} title="Lantai" done={floor ? `Lantai ${floor}` : undefined} onEdit={floor ? () => (setFloor(""), setToiletId("")) : undefined}>
-                <div className="flex flex-wrap gap-2">
-                  {floors.map((f) => (
-                    <ChoiceCard key={f} name="floor" checked={false} compact onSelect={() => setFloor(String(f))}>
-                      Lantai {f}
-                    </ChoiceCard>
-                  ))}
-                </div>
-              </Step>
             )}
 
-            {floor && (
-              <Step n={3} title="Toilet">
-                <div className="grid grid-cols-2 gap-2">
-                  {choices.map((t) => (
-                    <ChoiceCard key={t.id} name="toilet" checked={t.id === toiletId} onSelect={() => setToiletId(t.id)}>
-                      <span className="min-w-0">
-                        <span className="block font-medium">{TOILET_KIND[t.kind]}</span>
-                        <span className="block text-xs text-muted">{t.label}</span>
-                      </span>
-                    </ChoiceCard>
-                  ))}
-                </div>
-              </Step>
-            )}
+            {list.data && (
+              <div className="mt-6 flex flex-col gap-6">
+                <Step n={1} title="Gedung" done={building ? building : undefined} onEdit={building ? () => (setBuilding(""), setFloor(""), setToiletId("")) : undefined}>
+                  <div className="flex flex-col gap-2">
+                    {buildings.map((b) => (
+                      <ChoiceCard key={b} name="building" checked={false} onSelect={() => chooseBuilding(b)}>
+                        <Building2 className="size-5 shrink-0 text-primary" strokeWidth={1.75} aria-hidden />
+                        <span className="min-w-0 flex-1 truncate font-medium">{b}</span>
+                        <ChevronRight className="size-4 shrink-0 text-ink/35" aria-hidden />
+                      </ChoiceCard>
+                    ))}
+                  </div>
+                </Step>
 
-            {floor && (
-              <Button className="w-full" disabled={!picked} onClick={() => setConfirmed(true)}>
-                Lanjut isi laporan
-              </Button>
+                {building && (
+                  <Step n={2} title="Lantai" done={floor ? `Lantai ${floor}` : undefined} onEdit={floor ? () => (setFloor(""), setToiletId("")) : undefined}>
+                    <div className="flex flex-wrap gap-2">
+                      {floors.map((f) => (
+                        <ChoiceCard key={f} name="floor" checked={false} compact onSelect={() => setFloor(String(f))}>
+                          Lantai {f}
+                        </ChoiceCard>
+                      ))}
+                    </div>
+                  </Step>
+                )}
+
+                {floor && (
+                  <Step n={3} title="Toilet">
+                    <div className="grid grid-cols-2 gap-2">
+                      {choices.map((t) => (
+                        <ChoiceCard key={t.id} name="toilet" checked={t.id === toiletId} onSelect={() => setToiletId(t.id)}>
+                          <span className="min-w-0">
+                            <span className="block font-medium">{TOILET_KIND[t.kind]}</span>
+                            <span className="block text-xs text-muted">{t.label}</span>
+                          </span>
+                        </ChoiceCard>
+                      ))}
+                    </div>
+                  </Step>
+                )}
+
+                {floor && (
+                  <Button className="w-full" disabled={!picked} onClick={() => setConfirmed(true)}>
+                    Lanjut isi laporan
+                  </Button>
+                )}
+              </div>
             )}
           </div>
-        )}
 
-        <p className="mt-6 text-sm text-muted">
-          Sedang di depan toilet?{" "}
-          <ButtonLink to="/scan" variant="ghost" size="sm" className="-ml-1 text-primary">
-            Pindai QR saja
-          </ButtonLink>
-        </p>
+          <p className="mt-6 text-sm text-muted">
+            Sedang di depan toilet?{" "}
+            <ButtonLink to="/scan" variant="ghost" size="sm" className="-ml-1 !text-primary-pressed">
+              Pindai QR saja
+            </ButtonLink>
+          </p>
+        </div>
       </main>
       <Footnote />
     </Screen>
@@ -153,7 +159,7 @@ function Step({ n, title, done, onEdit, children }: { n: number; title: string; 
       </div>
       <div className="mt-3 pl-[34px]">
         {done ? (
-          <div className="flex min-h-12 items-center justify-between gap-3 rounded-lg border border-line bg-page px-3.5">
+          <div className="flex min-h-12 items-center justify-between gap-3 rounded-lg border border-line bg-page/70 px-3.5">
             <span className="truncate text-sm font-medium">{done}</span>
             <button type="button" onClick={onEdit} className="shrink-0 rounded-md px-2 py-1 text-sm font-medium text-primary hover:bg-primary-tint">
               Ubah
@@ -167,24 +173,12 @@ function Step({ n, title, done, onEdit, children }: { n: number; title: string; 
   );
 }
 
-function ChoiceCard({
-  name,
-  checked,
-  compact,
-  onSelect,
-  children,
-}: {
-  name: string;
-  checked: boolean;
-  compact?: boolean;
-  onSelect: () => void;
-  children: ReactNode;
-}) {
+function ChoiceCard({ name, checked, compact, onSelect, children }: { name: string; checked: boolean; compact?: boolean; onSelect: () => void; children: ReactNode }) {
   return (
     <label
       className={`flex cursor-pointer items-center gap-3 rounded-lg border text-sm transition-[background-color,border-color] duration-200 has-focus-visible:ring-3 has-focus-visible:ring-primary/20 ${
         compact ? "min-h-11 px-4" : "min-h-14 px-3.5 py-2.5"
-      } ${checked ? "border-primary bg-primary-tint text-primary" : "border-line bg-page hover:border-line-strong"}`}
+      } ${checked ? "border-primary bg-primary-tint text-primary" : "border-line bg-page/70 hover:border-line-strong"}`}
     >
       <input type="radio" name={name} checked={checked} onChange={onSelect} onClick={onSelect} className="sr-only" />
       {children}

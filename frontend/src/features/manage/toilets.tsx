@@ -39,7 +39,7 @@ export function ToiletsSection() {
   }, [toilets.data]);
 
   return (
-    <>
+    <div className="form-and-list">
       <Panel className="mt-6">
         <h2 className="text-heading font-semibold">Tambah toilet</h2>
         <p className="mt-1 text-sm text-muted">Setiap toilet mendapat QR sendiri. Cetak dan tempel di pintu toilet tersebut.</p>
@@ -50,59 +50,57 @@ export function ToiletsSection() {
           submitLabel="Tambah toilet"
           pending={save.isPending}
           error={save.error}
-          onSubmit={(body) =>
-            save.mutate({ body }, { onSuccess: (t) => (toast(`Toilet ${t.label} ditambahkan`), setFormKey((k) => k + 1)) })
-          }
+          onSubmit={(body) => save.mutate({ body }, { onSuccess: (t) => (toast(`Toilet ${t.label} ditambahkan`), setFormKey((k) => k + 1)) })}
         />
       </Panel>
 
-      {toilets.isPending && <Skeleton className="mt-8 h-64" />}
-      {toilets.isError && (
-        <div className="mt-8">
-          <Notice tone="danger">{errorMessage(toilets.error)}</Notice>
-        </div>
-      )}
-      {toilets.data?.length === 0 && (
-        <div className="mt-8">
-          <EmptyState title="Belum ada toilet">Toilet yang ditambahkan muncul di sini lengkap dengan QR-nya.</EmptyState>
-        </div>
-      )}
-      {groups.length > 0 && (
-        <SectionTitle aside={<span className="tabular text-sm text-muted">{toilets.data?.length} toilet</span>}>Daftar toilet</SectionTitle>
-      )}
-      <div className="flex flex-col gap-2">
-        {groups.map(({ building, list, floors }) => (
-          <details key={building} className="group rounded-card border border-line bg-page" open={groups.length === 1}>
-            <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
-              <span className="min-w-0 flex-1">
-                <span className="block font-bold">{building}</span>
-                <span className="tabular text-sm text-muted">
-                  {list.length} toilet · {floors.length} lantai
+      <div>
+        {toilets.isPending && <Skeleton className="mt-8 h-64" />}
+        {toilets.isError && (
+          <div className="mt-8">
+            <Notice tone="danger">{errorMessage(toilets.error)}</Notice>
+          </div>
+        )}
+        {toilets.data?.length === 0 && (
+          <div className="mt-8">
+            <EmptyState title="Belum ada toilet">Toilet yang ditambahkan muncul di sini lengkap dengan QR-nya.</EmptyState>
+          </div>
+        )}
+        {groups.length > 0 && <SectionTitle aside={<span className="tabular text-sm text-muted">{toilets.data?.length} toilet</span>}>Daftar toilet</SectionTitle>}
+        <div className="flex flex-col gap-2">
+          {groups.map(({ building, list, floors }) => (
+            <details key={building} className="group glass rounded-card" open={groups.length === 1}>
+              <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
+                <span className="min-w-0 flex-1">
+                  <span className="block font-bold">{building}</span>
+                  <span className="tabular text-sm text-muted">
+                    {list.length} toilet · {floors.length} lantai
+                  </span>
                 </span>
-              </span>
-              <ChevronDown className="size-5 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
-            </summary>
-            <div className="border-t border-line px-5 pt-4 pb-5">
-              <Button size="sm" variant="secondary" icon={Printer} onClick={() => printStickers(list.filter((t) => t.is_active))}>
-                Cetak semua QR gedung ini
-              </Button>
-              {floors.map((floor) => (
-                <section key={floor} className="mt-5">
-                  <h3 className="mb-2 text-sm font-semibold text-muted">Lantai {floor}</h3>
-                  <ul className="grid gap-2 md:grid-cols-2">
-                    {list
-                      .filter((t) => t.floor === floor)
-                      .map((t) => (
-                        <ToiletRow key={t.id} toilet={t} areas={areas.data ?? []} buildings={buildings} />
-                      ))}
-                  </ul>
-                </section>
-              ))}
-            </div>
-          </details>
-        ))}
+                <ChevronDown className="size-5 shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
+              </summary>
+              <div className="border-t border-line px-5 pt-4 pb-5">
+                <Button size="sm" variant="secondary" icon={Printer} onClick={() => printStickers(list.filter((t) => t.is_active))}>
+                  Cetak semua QR gedung ini
+                </Button>
+                {floors.map((floor) => (
+                  <section key={floor} className="mt-5">
+                    <h3 className="mb-2 text-sm font-semibold text-muted">Lantai {floor}</h3>
+                    <ul className="grid gap-2 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                      {list
+                        .filter((t) => t.floor === floor)
+                        .map((t) => (
+                          <ToiletRow key={t.id} toilet={t} areas={areas.data ?? []} buildings={buildings} />
+                        ))}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+            </details>
+          ))}
+        </div>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -110,11 +108,7 @@ function useSaveToilet() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, body }: { id?: string; body: ToiletRequest }) =>
-      unwrap(
-        id
-          ? api.PUT("/api/v1/admin/toilets/{id}", { params: { path: { id } }, body })
-          : api.POST("/api/v1/admin/toilets", { body }),
-      ),
+      unwrap(id ? api.PUT("/api/v1/admin/toilets/{id}", { params: { path: { id } }, body }) : api.POST("/api/v1/admin/toilets", { body })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: toiletsQuery.queryKey }),
   });
 }
@@ -155,16 +149,14 @@ function ToiletRow({ toilet, areas, buildings }: { toilet: Toilet; areas: Area[]
           pending={save.isPending}
           error={save.error}
           onCancel={() => setMode("view")}
-          onSubmit={(patch) =>
-            save.mutate({ id: toilet.id, body: body(patch) }, { onSuccess: () => (setMode("view"), toast("Data toilet disimpan")) })
-          }
+          onSubmit={(patch) => save.mutate({ id: toilet.id, body: body(patch) }, { onSuccess: () => (setMode("view"), toast("Data toilet disimpan")) })}
         />
       </li>
     );
   }
 
   return (
-    <li className={`flex flex-col gap-3 rounded-lg bg-canvas p-4 ${toilet.is_active ? "" : "opacity-70"}`}>
+    <li className={`flex flex-col gap-3 rounded-lg bg-ink/[0.04] p-4 ${toilet.is_active ? "" : "opacity-70"}`}>
       <div className="flex gap-4">
         <div
           className="size-24 shrink-0 overflow-hidden rounded-lg border border-line bg-page p-1 [&_svg]:size-full"
@@ -262,17 +254,27 @@ function ToiletForm({
 
   return (
     <form
-      className="mt-4 flex flex-col gap-4"
+      className="@container mt-4 flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
         onSubmit({ area_id: selectedArea, building: building.trim(), floor: Number(floor), label: label.trim(), kind });
       }}
     >
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 @lg:grid-cols-2">
         <Field label="Gedung" error={fieldError("building")}>
           {({ id, describedBy, invalid }) => (
             <>
-              <Input id={id} aria-describedby={describedBy} invalid={invalid} required maxLength={80} list={listId} autoComplete="off" value={building} onChange={(e) => setBuilding(e.target.value)} />
+              <Input
+                id={id}
+                aria-describedby={describedBy}
+                invalid={invalid}
+                required
+                maxLength={80}
+                list={listId}
+                autoComplete="off"
+                value={building}
+                onChange={(e) => setBuilding(e.target.value)}
+              />
               <datalist id={listId}>
                 {buildings.map((b) => (
                   <option key={b} value={b} />
@@ -283,12 +285,33 @@ function ToiletForm({
         </Field>
         <Field label="Lantai" error={fieldError("floor")}>
           {({ id, describedBy, invalid }) => (
-            <Input id={id} aria-describedby={describedBy} invalid={invalid} required type="number" inputMode="numeric" min={-5} max={50} step={1} value={floor} onChange={(e) => setFloor(e.target.value)} />
+            <Input
+              id={id}
+              aria-describedby={describedBy}
+              invalid={invalid}
+              required
+              type="number"
+              inputMode="numeric"
+              min={-5}
+              max={50}
+              step={1}
+              value={floor}
+              onChange={(e) => setFloor(e.target.value)}
+            />
           )}
         </Field>
         <Field label="Zona" hint="Contoh: Sayap timur, dekat tangga" error={fieldError("label")}>
           {({ id, describedBy, invalid }) => (
-            <Input id={id} aria-describedby={describedBy} invalid={invalid} required maxLength={80} autoComplete="off" value={label} onChange={(e) => setLabel(e.target.value)} />
+            <Input
+              id={id}
+              aria-describedby={describedBy}
+              invalid={invalid}
+              required
+              maxLength={80}
+              autoComplete="off"
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+            />
           )}
         </Field>
         <Field label="Peruntukan" error={fieldError("kind")}>

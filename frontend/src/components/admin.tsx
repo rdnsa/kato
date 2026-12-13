@@ -35,24 +35,17 @@ export function StatusBadge({ status }: { status: Schemas["TicketStatus"] }) {
 /** Figma "Ticket Card": number, time, status, place, complaint, who handles it. */
 export function TicketCard({ ticket }: { ticket: Schemas["TicketListItem"] }) {
   return (
-    <Link
-      to="/admin/tiket/$id"
-      params={{ id: ticket.id }}
-      className="block rounded-card border border-line bg-page p-4 transition-[border-color,background-color] duration-200 hover:border-line-strong"
-    >
+    <Link to="/admin/tiket/$id" params={{ id: ticket.id }} className="block glass rounded-card p-4 transition-[border-color] duration-200 hover:border-primary/40">
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm">
-          <span className="font-semibold tabular">{ticket.number}</span>{" "}
-          <span className="text-muted">{formatDateTime(ticket.created_at)}</span>
+          <span className="font-semibold tabular">{ticket.number}</span> <span className="text-muted">{formatDateTime(ticket.created_at)}</span>
         </p>
         <StatusBadge status={ticket.status} />
       </div>
       <p className="mt-1.5 font-semibold">{toiletName(ticket.toilet)}</p>
       <p className="text-xs text-muted">{toiletPlace(ticket.toilet)}</p>
       <p className="mt-2 line-clamp-2 text-sm">{ticket.description}</p>
-      {ticket.issue_categories.length > 0 && (
-        <p className="mt-1.5 text-xs text-muted">Kategori: {ticket.issue_categories.map((c) => ISSUE_CATEGORY[c]).join(", ")}</p>
-      )}
+      {ticket.issue_categories.length > 0 && <p className="mt-1.5 text-xs text-muted">Kategori: {ticket.issue_categories.map((c) => ISSUE_CATEGORY[c]).join(", ")}</p>}
       <p className="mt-1 text-xs text-muted">PIC: {ticket.staff_name ?? "–"}</p>
       {ticket.status === "escalated" && ticket.escalation_reason && (
         <p className="mt-1.5 text-xs font-medium text-danger">{ESCALATION_REASON[ticket.escalation_reason]}</p>
@@ -72,7 +65,7 @@ const DOT: Record<Tone, string> = {
 /** Figma "Stat Card": the dot repeats the status colour used by the matching badge. */
 export function StatTile({ label, value, note, tone = "neutral" }: { label: string; value: ReactNode; note?: string; tone?: Tone }) {
   return (
-    <div className="rounded-lg bg-ink/[0.035] p-4">
+    <div className="rounded-lg bg-ink/[0.035] p-3.5">
       <p className="flex items-center gap-1.5 text-xs text-muted">
         <span className={`size-1.5 rounded-full ${DOT[tone]}`} aria-hidden />
         {label}

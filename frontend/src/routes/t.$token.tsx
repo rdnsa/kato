@@ -54,12 +54,10 @@ function TaskPage() {
     return (
       <Screen>
         <AppHeader />
-        <main className="flex flex-1 flex-col gap-4 pt-8">
+        <main className="pane flex flex-1 flex-col gap-4 pt-6">
           <h1 className="text-title font-semibold">{gone ? "Tautan tugas tidak berlaku" : "Tugas belum bisa dibuka"}</h1>
           <p className="text-muted">
-            {gone
-              ? "Tugas ini sudah dialihkan ke petugas lain atau sudah ditutup. Tidak ada yang perlu dikerjakan dari tautan ini."
-              : errorMessage(task.error)}
+            {gone ? "Tugas ini sudah dialihkan ke petugas lain atau sudah ditutup. Tidak ada yang perlu dikerjakan dari tautan ini." : errorMessage(task.error)}
           </p>
         </main>
         <Footnote />
@@ -73,68 +71,68 @@ function TaskPage() {
   return (
     <Screen>
       <AppHeader />
-      <main className="flex flex-1 flex-col pt-4">
-        <p className="text-sm text-muted">Halo, {view.staff_name}</p>
-        <h1 className="mt-1 text-title font-semibold">
-          Tugas <span className="tabular">{view.ticket_number}</span>
-        </h1>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Badge tone={TICKET_STATUS[view.status].tone}>{TICKET_STATUS[view.status].label}</Badge>
-          {view.deadline_at && !view.accepted_at && (
-            <span className="flex items-center gap-1 text-sm text-warning">
-              <Clock className="size-4" aria-hidden /> {relativeDeadline(view.deadline_at)}
-            </span>
-          )}
-        </div>
-
-        <p className="mt-5 flex items-start gap-2 font-semibold">
-          <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden />
-          {view.building} · Lt. {view.floor} · {view.toilet_label} · {TOILET_KIND[view.toilet_kind]}
-        </p>
-
-        <img
-          src={taskPhotoUrl(token)}
-          alt="Foto dari pelapor"
-          width={1600}
-          height={1200}
-          className="mt-4 aspect-[4/3] w-full rounded-card bg-ink/[0.05] object-cover"
-        />
-
-        <section className="mt-5 flex flex-col gap-4">
+      <main className="pane flex flex-1 flex-col pt-6 lg:justify-center">
+        <div className="split">
           <div>
-            <h2 className="text-xs font-semibold text-muted">Keluhan pelapor</h2>
-            <p className="mt-1 leading-relaxed">{view.description}</p>
-          </div>
-          {view.issue_categories.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {view.issue_categories.map((c) => (
-                <Badge key={c}>{ISSUE_CATEGORY[c]}</Badge>
-              ))}
+            <p className="text-sm text-muted">Halo, {view.staff_name}</p>
+            <h1 className="mt-1 text-title font-semibold">
+              Tugas <span className="whitespace-nowrap tabular">{view.ticket_number}</span>
+            </h1>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <Badge tone={TICKET_STATUS[view.status].tone}>{TICKET_STATUS[view.status].label}</Badge>
+              {view.deadline_at && !view.accepted_at && (
+                <span className="flex items-center gap-1 text-sm text-warning">
+                  <Clock className="size-4" aria-hidden /> {relativeDeadline(view.deadline_at)}
+                </span>
+              )}
             </div>
-          )}
-          {view.task_suggestion && (
-            <div className="rounded-lg bg-ink/[0.04] px-4 py-3">
-              <h2 className="text-xs font-semibold text-muted">Yang perlu dikerjakan</h2>
-              <p className="mt-1 leading-relaxed">{view.task_suggestion}</p>
-            </div>
-          )}
-          {view.accepted_at && <p className="text-sm text-muted">Diterima {formatDateTime(view.accepted_at)}</p>}
-        </section>
 
-        <div className="mt-8 flex flex-col gap-3">
-          {accept.isError && <Notice tone="danger">{errorMessage(accept.error)}</Notice>}
-          {view.can_accept && (
-            <Button loading={accept.isPending} onClick={() => accept.mutate()}>
-              Terima tugas
-            </Button>
-          )}
-          {view.can_complete && <Button onClick={() => setCamera(true)}>Ambil foto bukti</Button>}
-          {view.can_complete && (
-            <p className="text-center text-xs text-muted">Foto kondisi toilet setelah dibersihkan, dari sudut yang mirip foto pelapor.</p>
-          )}
-          {!view.can_accept && !view.can_complete && (
-            <Notice tone="neutral">Tugas ini sedang tidak menunggu tindakan darimu.</Notice>
-          )}
+            <p className="mt-5 flex items-start gap-2 font-semibold">
+              <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden />
+              {view.building} · Lt. {view.floor} · {view.toilet_label} · {TOILET_KIND[view.toilet_kind]}
+            </p>
+          </div>
+
+          <img
+            src={taskPhotoUrl(token)}
+            alt="Foto dari pelapor"
+            width={1600}
+            height={1200}
+            className="split-side mt-4 aspect-[4/3] w-full rounded-card bg-ink/[0.05] object-cover"
+          />
+
+          <section className="mt-5 flex flex-col gap-4">
+            <div>
+              <h2 className="text-xs font-semibold text-muted">Keluhan pelapor</h2>
+              <p className="mt-1 leading-relaxed">{view.description}</p>
+            </div>
+            {view.issue_categories.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {view.issue_categories.map((c) => (
+                  <Badge key={c}>{ISSUE_CATEGORY[c]}</Badge>
+                ))}
+              </div>
+            )}
+            {view.task_suggestion && (
+              <div className="rounded-lg bg-ink/[0.04] px-4 py-3">
+                <h2 className="text-xs font-semibold text-muted">Yang perlu dikerjakan</h2>
+                <p className="mt-1 leading-relaxed">{view.task_suggestion}</p>
+              </div>
+            )}
+            {view.accepted_at && <p className="text-sm text-muted">Diterima {formatDateTime(view.accepted_at)}</p>}
+          </section>
+
+          <div className="mt-8 flex flex-col gap-3">
+            {accept.isError && <Notice tone="danger">{errorMessage(accept.error)}</Notice>}
+            {view.can_accept && (
+              <Button loading={accept.isPending} onClick={() => accept.mutate()}>
+                Terima tugas
+              </Button>
+            )}
+            {view.can_complete && <Button onClick={() => setCamera(true)}>Ambil foto bukti</Button>}
+            {view.can_complete && <p className="text-center text-xs text-muted">Foto kondisi toilet setelah dibersihkan, dari sudut yang mirip foto pelapor.</p>}
+            {!view.can_accept && !view.can_complete && <Notice tone="neutral">Tugas ini sedang tidak menunggu tindakan darimu.</Notice>}
+          </div>
         </div>
       </main>
       <Footnote />
@@ -147,8 +145,8 @@ function TaskPage() {
 /** Figma "Petugas · Laporan sudah diterima". */
 function Finished({ ticket }: { ticket: string }) {
   return (
-    <div className="grid min-h-dvh place-items-center bg-canvas px-5">
-      <div className="w-full max-w-sm overflow-hidden rounded-card border border-line bg-page text-center">
+    <div className="grid min-h-dvh place-items-center px-5">
+      <div className="w-full max-w-sm overflow-hidden pane !p-0 text-center">
         <div className="grid place-items-center bg-success/10 pt-8 pb-6">
           <span className="anim-pop grid size-20 place-items-center rounded-full bg-success text-white">
             <Check className="size-10" strokeWidth={3} aria-hidden />
@@ -157,8 +155,7 @@ function Finished({ ticket }: { ticket: string }) {
         <div className="px-6 pt-5 pb-6">
           <h1 className="text-heading font-semibold">Laporan terselesaikan</h1>
           <p className="mt-2 text-sm text-muted">
-            Tiket <span className="font-semibold text-ink tabular">{ticket}</span> selesai ditangani. Terima kasih atas
-            kerja Anda!
+            Tiket <span className="font-semibold text-ink tabular">{ticket}</span> selesai ditangani. Terima kasih atas kerja Anda!
           </p>
           <p className="mt-6 text-xs text-muted">Halaman ini boleh ditutup.</p>
         </div>

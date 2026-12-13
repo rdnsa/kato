@@ -75,7 +75,7 @@ function RecapBody({ recap, stale }: { recap: Schemas["Recap"]; stale: boolean }
   return (
     <div className={stale ? "opacity-60 transition-opacity" : undefined}>
       <SectionTitle>Ringkasan</SectionTitle>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <Panel className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatTile label="Laporan masuk" value={t.received} tone="info" />
         <StatTile label="Selesai" value={t.resolved} tone="success" note={`${Math.round((t.resolved / t.received) * 100)}% dari laporan masuk`} />
         <StatTile label="Masih terbuka" value={t.still_open} tone="warning" />
@@ -84,17 +84,14 @@ function RecapBody({ recap, stale }: { recap: Schemas["Recap"]; stale: boolean }
         <StatTile label="Respons terlambat" value={t.late_responses} tone="warning" />
         <StatTile label="Rata-rata respons" value={formatMinutes(recap.avg_response_minutes)} />
         <StatTile label="Rata-rata selesai" value={formatMinutes(recap.avg_resolution_minutes)} />
-      </div>
+      </Panel>
 
-      <div className="grid gap-x-8 md:grid-cols-2">
+      <div className="grid gap-x-10 md:grid-cols-2">
         <section>
           <SectionTitle aside={flagged > 0 && <span className="text-xs font-semibold text-danger">{flagged} bermasalah</span>}>
             Toilet paling sering dilaporkan
           </SectionTitle>
-          <Bars
-            rows={toilets.map((r) => ({ label: r.location, value: r.reports, flagged: r.flagged }))}
-            empty="Belum ada laporan per toilet."
-          />
+          <Bars rows={toilets.map((r) => ({ label: r.location, value: r.reports, flagged: r.flagged }))} empty="Belum ada laporan per toilet." />
           <p className="mt-3 text-xs text-muted">Merah: {recap.problem_toilet_threshold} laporan atau lebih pada periode ini.</p>
         </section>
         <section>

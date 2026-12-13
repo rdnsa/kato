@@ -28,8 +28,7 @@ function Login() {
     },
   });
 
-  const fieldError = (field: string) =>
-    login.error instanceof ApiError && login.error.field === field ? login.error.message : null;
+  const fieldError = (field: string) => (login.error instanceof ApiError && login.error.field === field ? login.error.message : null);
 
   return (
     <AuthShell title="Masuk" subtitle="Halaman supervisor kebersihan. Masuk untuk melihat dan menangani laporan.">
@@ -72,15 +71,13 @@ function Login() {
           )}
         </Field>
         <p className="text-xs text-muted">Lupa kata sandi? Hubungi administrator sistem.</p>
-        {login.isError && !fieldError("email") && !fieldError("password") && (
-          <Notice tone="danger">{errorMessage(login.error)}</Notice>
-        )}
+        {login.isError && !fieldError("email") && !fieldError("password") && <Notice tone="danger">{errorMessage(login.error)}</Notice>}
         <Button type="submit" loading={login.isPending} className="mt-1">
           Masuk
         </Button>
         <p className="text-center text-sm text-muted">
           Belum punya akun?{" "}
-          <Link to="/admin/register" className="font-medium text-primary underline-offset-4 hover:underline">
+          <Link to="/admin/register" className="font-medium text-primary-pressed underline-offset-4 hover:underline">
             Buat akun
           </Link>
         </p>

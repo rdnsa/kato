@@ -101,21 +101,24 @@ function Scan() {
 
       <button
         type="button"
-        onClick={() => history.length > 1 ? history.back() : void navigate({ to: "/" })}
-        className="absolute top-[max(1rem,env(safe-area-inset-top))] left-4 z-10 grid size-11 place-items-center rounded-full bg-page text-ink"
+        onClick={() => (history.length > 1 ? history.back() : void navigate({ to: "/" }))}
+        className="absolute top-[max(1rem,env(safe-area-inset-top))] left-4 z-10 grid size-11 place-items-center rounded-full glass-dark"
         aria-label="Kembali"
       >
         <ChevronLeft className="size-6" />
       </button>
 
-      {live && torch !== null && (
-        <TorchButton on={torch} onToggle={() => void setTorch(streamRef.current, !torch).then(setTorchState)} />
-      )}
+      {live && torch !== null && <TorchButton on={torch} onToggle={() => void setTorch(streamRef.current, !torch).then(setTorchState)} />}
 
       {live && (
         <div className="absolute inset-0 grid place-items-center" aria-hidden>
           <div className="relative size-64">
-            {["top-0 left-0 border-t-4 border-l-4 rounded-tl-3xl", "top-0 right-0 border-t-4 border-r-4 rounded-tr-3xl", "bottom-0 left-0 border-b-4 border-l-4 rounded-bl-3xl", "bottom-0 right-0 border-b-4 border-r-4 rounded-br-3xl"].map((corner) => (
+            {[
+              "top-0 left-0 border-t-4 border-l-4 rounded-tl-3xl",
+              "top-0 right-0 border-t-4 border-r-4 rounded-tr-3xl",
+              "bottom-0 left-0 border-b-4 border-l-4 rounded-bl-3xl",
+              "bottom-0 right-0 border-b-4 border-r-4 rounded-br-3xl",
+            ].map((corner) => (
               <span key={corner} className={`absolute size-12 border-page ${corner}`} />
             ))}
           </div>
@@ -128,20 +131,18 @@ function Scan() {
             <CircleCheck className="size-4" aria-hidden /> QR terdeteksi · Membuka laporan…
           </p>
         ) : state === "foreign" ? (
-          <p role="status" className="rounded-full bg-ink/70 px-4 py-2.5 text-sm backdrop-blur">
+          <p role="status" className="glass-dark rounded-full px-4 py-2.5 text-sm">
             QR ini bukan stiker Kato. Arahkan ke QR di pintu toilet.
           </p>
         ) : state === "scanning" ? (
-          <p className="rounded-full bg-ink/60 px-4 py-2.5 text-sm backdrop-blur">Arahkan kamera ke QR di pintu toilet</p>
+          <p className="glass-dark rounded-full px-4 py-2.5 text-sm">Arahkan kamera ke QR di pintu toilet</p>
         ) : null}
       </div>
 
       {(state === "unsupported" || state === "denied") && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 px-8 text-center">
           <ScanLine className="size-10 text-page/70" aria-hidden />
-          <h1 className="text-heading font-semibold">
-            {state === "denied" ? "Akses kamera ditolak" : "Pakai kamera bawaan ponsel"}
-          </h1>
+          <h1 className="text-heading font-semibold">{state === "denied" ? "Akses kamera ditolak" : "Pakai kamera bawaan ponsel"}</h1>
           <p className="max-w-xs text-sm text-page/80">
             {state === "denied"
               ? "Izinkan kamera untuk memindai dari sini, atau buka aplikasi Kamera dan arahkan ke QR di pintu toilet."

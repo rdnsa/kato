@@ -20,10 +20,12 @@ export function StaffSection() {
   const areaName = (id: string) => areas.data?.find((a) => a.id === id)?.name ?? "Area terhapus";
 
   return (
-    <>
+    <div className="form-and-list">
       <Panel className="mt-6">
         <h2 className="text-heading font-semibold">Tambah petugas</h2>
-        <p className="mt-1 text-sm text-muted">Setelah ditambahkan, kirim link Telegram ke petugas. Tugas baru bisa dikirim setelah ia membuka link itu dan menekan Start.</p>
+        <p className="mt-1 text-sm text-muted">
+          Setelah ditambahkan, kirim link Telegram ke petugas. Tugas baru bisa dikirim setelah ia membuka link itu dan menekan Start.
+        </p>
         <StaffForm
           key={formKey}
           areas={areas.data ?? []}
@@ -44,22 +46,26 @@ export function StaffSection() {
         />
       </Panel>
 
-      <SectionTitle aside={staff.data && <span className="tabular text-sm text-muted">{staff.data.filter((s) => s.is_active).length} aktif</span>}>Daftar petugas</SectionTitle>
-      {staff.isPending && <Skeleton className="h-48" />}
-      {staff.isError && <Notice tone="danger">{errorMessage(staff.error)}</Notice>}
-      {staff.data &&
-        (staff.data.length === 0 ? (
-          <EmptyState title="Belum ada petugas">Petugas yang ditambahkan akan menerima tugas sesuai areanya.</EmptyState>
-        ) : (
-          <ul className="grid gap-2 md:grid-cols-2">
-            {[...staff.data]
-              .sort((a, b) => Number(b.is_active) - Number(a.is_active) || a.name.localeCompare(b.name, "id"))
-              .map((s) => (
-                <StaffRow key={s.id} staff={s} areas={areas.data ?? []} areaName={areaName} />
-              ))}
-          </ul>
-        ))}
-    </>
+      <div>
+        <SectionTitle aside={staff.data && <span className="tabular text-sm text-muted">{staff.data.filter((s) => s.is_active).length} aktif</span>}>
+          Daftar petugas
+        </SectionTitle>
+        {staff.isPending && <Skeleton className="h-48" />}
+        {staff.isError && <Notice tone="danger">{errorMessage(staff.error)}</Notice>}
+        {staff.data &&
+          (staff.data.length === 0 ? (
+            <EmptyState title="Belum ada petugas">Petugas yang ditambahkan akan menerima tugas sesuai areanya.</EmptyState>
+          ) : (
+            <ul className="grid gap-2 md:grid-cols-2 lg:grid-cols-1 lg:gap-3 xl:grid-cols-2">
+              {[...staff.data]
+                .sort((a, b) => Number(b.is_active) - Number(a.is_active) || a.name.localeCompare(b.name, "id"))
+                .map((s) => (
+                  <StaffRow key={s.id} staff={s} areas={areas.data ?? []} areaName={areaName} />
+                ))}
+            </ul>
+          ))}
+      </div>
+    </div>
   );
 }
 
@@ -67,11 +73,7 @@ function useSaveStaff() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, body }: { id?: string; body: StaffRequest }) =>
-      unwrap(
-        id
-          ? api.PUT("/api/v1/admin/staff/{id}", { params: { path: { id } }, body })
-          : api.POST("/api/v1/admin/staff", { body }),
-      ),
+      unwrap(id ? api.PUT("/api/v1/admin/staff/{id}", { params: { path: { id } }, body }) : api.POST("/api/v1/admin/staff", { body })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: staffQuery.queryKey }),
   });
 }
@@ -113,16 +115,14 @@ function StaffRow({ staff, areas, areaName }: { staff: Staff; areas: Schemas["Ar
           pending={save.isPending}
           error={save.error}
           onCancel={() => setEditing(false)}
-          onSubmit={(patch) =>
-            save.mutate({ id: staff.id, body: body(patch) }, { onSuccess: () => (setEditing(false), toast("Data petugas disimpan")) })
-          }
+          onSubmit={(patch) => save.mutate({ id: staff.id, body: body(patch) }, { onSuccess: () => (setEditing(false), toast("Data petugas disimpan")) })}
         />
       </li>
     );
   }
 
   return (
-    <li className={`flex flex-col gap-3 rounded-card border border-line bg-page p-4 ${staff.is_active ? "" : "opacity-70"}`}>
+    <li className={`flex flex-col gap-3 glass rounded-card p-4 ${staff.is_active ? "" : "opacity-70"}`}>
       <div className="flex items-start gap-3">
         <Avatar name={staff.name} />
         <div className="min-w-0 flex-1">
@@ -131,9 +131,7 @@ function StaffRow({ staff, areas, areaName }: { staff: Staff; areas: Schemas["Ar
         </div>
         <Badge tone={staff.is_active ? "success" : "neutral"}>{staff.is_active ? "Aktif" : "Nonaktif"}</Badge>
       </div>
-      <p className="text-xs text-muted">
-        {staff.area_ids.length === 0 ? "Belum ditugaskan ke area mana pun" : staff.area_ids.map(areaName).join(" · ")}
-      </p>
+      <p className="text-xs text-muted">{staff.area_ids.length === 0 ? "Belum ditugaskan ke area mana pun" : staff.area_ids.map(areaName).join(" · ")}</p>
       <p className={`text-xs ${staff.telegram_connected ? "text-success" : "text-warning"}`}>
         {staff.telegram_connected ? "Telegram terhubung" : "Telegram belum terhubung, belum bisa menerima tugas"}
       </p>
@@ -194,21 +192,40 @@ function StaffForm({
 
   return (
     <form
-      className="mt-4 flex flex-col gap-4"
+      className="@container mt-4 flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
         onSubmit({ name: name.trim(), whatsapp: whatsapp.trim(), area_ids: areaIds });
       }}
     >
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 @lg:grid-cols-2">
         <Field label="Nama" error={fieldError("name")}>
           {({ id, describedBy, invalid }) => (
-            <Input id={id} aria-describedby={describedBy} invalid={invalid} required maxLength={80} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
+            <Input
+              id={id}
+              aria-describedby={describedBy}
+              invalid={invalid}
+              required
+              maxLength={80}
+              autoComplete="off"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
           )}
         </Field>
         <Field label="Nomor HP" hint="Contoh: 0812 3456 7890" error={fieldError("whatsapp")}>
           {({ id, describedBy, invalid }) => (
-            <Input id={id} aria-describedby={describedBy} invalid={invalid} required type="tel" inputMode="tel" autoComplete="off" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} />
+            <Input
+              id={id}
+              aria-describedby={describedBy}
+              invalid={invalid}
+              required
+              type="tel"
+              inputMode="tel"
+              autoComplete="off"
+              value={whatsapp}
+              onChange={(e) => setWhatsapp(e.target.value)}
+            />
           )}
         </Field>
       </div>
@@ -217,7 +234,7 @@ function StaffForm({
         {areas.length === 0 ? (
           <p className="mt-1 text-sm text-muted">Belum ada area. Tambahkan dulu di bagian Area.</p>
         ) : (
-          <div className="mt-1 grid gap-x-4 sm:grid-cols-2">
+          <div className="mt-1 grid gap-x-4 @lg:grid-cols-2">
             {areas.map((a) => (
               <Checkbox
                 key={a.id}

@@ -8,16 +8,7 @@ import { useToast } from "../../../components/toast";
 import { Badge, Button, Field, Notice, Panel, Select, Skeleton } from "../../../components/ui";
 import { staffQuery, ticketQuery, toiletsQuery } from "../../../lib/admin";
 import { formatDateTime, formatPhone } from "../../../lib/format";
-import {
-  ACTOR,
-  ASSIGNMENT_STATUS,
-  ESCALATION_REASON,
-  EVENT_KIND,
-  ISSUE_CATEGORY,
-  OPEN_STATUSES,
-  toiletName,
-  toiletPlace,
-} from "../../../lib/labels";
+import { ACTOR, ASSIGNMENT_STATUS, ESCALATION_REASON, EVENT_KIND, ISSUE_CATEGORY, OPEN_STATUSES, toiletName, toiletPlace } from "../../../lib/labels";
 
 export const Route = createFileRoute("/admin/_panel/tiket/$id")({
   component: TicketDetail,
@@ -88,7 +79,7 @@ function Detail({ ticket }: { ticket: Schemas["TicketDetail"] }) {
               </div>
             )}
             {ticket.task_suggestion && (
-              <div className="mt-4 rounded-lg bg-ink/[0.04] px-4 py-3">
+              <div className="mt-4 glass rounded-lg px-4 py-3">
                 <h3 className="text-xs font-semibold text-muted">Saran tindakan dari AI</h3>
                 <p className="mt-1 text-sm leading-relaxed">{ticket.task_suggestion}</p>
               </div>
@@ -134,7 +125,7 @@ function Detail({ ticket }: { ticket: Schemas["TicketDetail"] }) {
             ) : (
               <ul className="flex flex-col gap-2">
                 {ticket.assignments.map((a) => (
-                  <li key={a.id} className="rounded-card border border-line bg-page p-4">
+                  <li key={a.id} className="glass rounded-card p-4">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="font-semibold">{a.staff_name}</p>
@@ -149,9 +140,7 @@ function Detail({ ticket }: { ticket: Schemas["TicketDetail"] }) {
                       {a.closed_at && <Row label="Ditutup" value={formatDateTime(a.closed_at)} />}
                       <Row label="Oleh" value={a.assigned_by ?? "Sistem"} />
                     </dl>
-                    {a.status === "pending" && (
-                      <p className="mt-2 text-xs text-warning">Pesan Telegram belum terkirim. Pengiriman dicoba lagi otomatis.</p>
-                    )}
+                    {a.status === "pending" && <p className="mt-2 text-xs text-warning">Pesan Telegram belum terkirim. Pengiriman dicoba lagi otomatis.</p>}
                   </li>
                 ))}
               </ul>

@@ -25,12 +25,12 @@ export function AreasSection() {
   });
 
   return (
-    <>
+    <div className="form-and-list">
       <Panel className="mt-6">
         <h2 className="text-heading font-semibold">Tambah area</h2>
         <p className="mt-1 text-sm text-muted">Contoh: Gedung Dewi Sartika sisi utara. Petugas dan toilet dikelompokkan per area.</p>
         <form
-          className="mt-4 flex flex-col gap-3 md:flex-row md:items-end"
+          className="mt-4 flex flex-col gap-3 md:flex-row md:items-end lg:flex-col lg:items-stretch"
           onSubmit={(e) => {
             e.preventDefault();
             create.mutate();
@@ -50,25 +50,27 @@ export function AreasSection() {
         )}
       </Panel>
 
-      <SectionTitle>Daftar area</SectionTitle>
-      {areas.isPending && <Skeleton className="h-40" />}
-      {areas.isError && <Notice tone="danger">{errorMessage(areas.error)}</Notice>}
-      {areas.data &&
-        (areas.data.length === 0 ? (
-          <EmptyState title="Belum ada area">Tambahkan area dulu, lalu daftarkan toilet dan petugas ke area tersebut.</EmptyState>
-        ) : (
-          <ul className="grid gap-2 md:grid-cols-2">
-            {areas.data.map((area) => (
-              <AreaRow
-                key={area.id}
-                area={area}
-                toilets={toilets.data?.filter((t) => t.area_id === area.id).length ?? 0}
-                staff={staff.data?.filter((s) => s.is_active && s.area_ids.includes(area.id)).length ?? 0}
-              />
-            ))}
-          </ul>
-        ))}
-    </>
+      <div>
+        <SectionTitle>Daftar area</SectionTitle>
+        {areas.isPending && <Skeleton className="h-40" />}
+        {areas.isError && <Notice tone="danger">{errorMessage(areas.error)}</Notice>}
+        {areas.data &&
+          (areas.data.length === 0 ? (
+            <EmptyState title="Belum ada area">Tambahkan area dulu, lalu daftarkan toilet dan petugas ke area tersebut.</EmptyState>
+          ) : (
+            <ul className="grid gap-2 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+              {areas.data.map((area) => (
+                <AreaRow
+                  key={area.id}
+                  area={area}
+                  toilets={toilets.data?.filter((t) => t.area_id === area.id).length ?? 0}
+                  staff={staff.data?.filter((s) => s.is_active && s.area_ids.includes(area.id)).length ?? 0}
+                />
+              ))}
+            </ul>
+          ))}
+      </div>
+    </div>
   );
 }
 
@@ -86,7 +88,7 @@ function AreaRow({ area, toilets, staff }: { area: Schemas["AreaDto"]; toilets: 
   });
 
   return (
-    <li className="rounded-card border border-line bg-page p-4">
+    <li className="glass rounded-card p-4">
       {editing ? (
         <form
           className="flex flex-col gap-2"

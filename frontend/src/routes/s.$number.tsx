@@ -33,23 +33,29 @@ function ReportStatus() {
   return (
     <Screen>
       <AppHeader action={<BackNav onBack={() => void navigate({ to: "/" })} />} />
-      <main className="flex flex-1 flex-col pt-4">
-        <p className="text-sm text-muted">Nomor laporan</p>
-        <h1 className="text-display font-semibold tabular">{number}</h1>
-
-        {status.isPending && <Skeleton className="mt-6 h-72" />}
-        {status.isError && (
-          <div className="mt-6">
-            <Notice tone="danger">{errorMessage(status.error)}</Notice>
+      <main className="pane flex flex-1 flex-col pt-6 lg:justify-center">
+        <div className="split">
+          <div>
+            <p className="text-sm text-muted">Nomor laporan</p>
+            <h1 className="text-display font-semibold tabular">{number}</h1>
           </div>
-        )}
-        {status.data && <StatusBody ticket={status.data} />}
 
-        <div className="mt-10 flex flex-col gap-3">
-          <ButtonLink to="/scan" variant="secondary">
-            Laporkan toilet lain
-          </ButtonLink>
-          <p className="text-center text-xs text-muted">Simpan atau tandai halaman ini untuk memantau laporanmu.</p>
+          <div className="split-side lg:glass lg:rounded-card lg:p-10 lg:pt-6">
+            {status.isPending && <Skeleton className="mt-6 h-72" />}
+            {status.isError && (
+              <div className="mt-6">
+                <Notice tone="danger">{errorMessage(status.error)}</Notice>
+              </div>
+            )}
+            {status.data && <StatusBody ticket={status.data} />}
+          </div>
+
+          <div className="mt-10 flex flex-col gap-3 lg:items-start">
+            <ButtonLink to="/scan" variant="secondary">
+              Laporkan toilet lain
+            </ButtonLink>
+            <p className="text-center text-xs text-muted">Simpan atau tandai halaman ini untuk memantau laporanmu.</p>
+          </div>
         </div>
       </main>
       <Footnote />
@@ -83,14 +89,18 @@ function StatusBody({ ticket }: { ticket: Schemas["PublicTicketStatus"] }) {
           .
         </Notice>
       )}
-      {ticket.status === "escalated" && (
-        <Notice tone="warning">Supervisor kebersihan sedang menunjuk petugas untuk laporan ini.</Notice>
-      )}
+      {ticket.status === "escalated" && <Notice tone="warning">Supervisor kebersihan sedang menunjuk petugas untuk laporan ini.</Notice>}
 
       {ticket.status !== "rejected" && ticket.status !== "duplicate" && (
         <ol className="flex flex-col" aria-label="Tahap penanganan">
           <Step no={0} current={step} label="Laporan diterima" note={formatDateTime(ticket.created_at)} />
-          <Step no={1} current={step} busy label="Diperiksa sistem" note={step === 1 ? "Sedang mengecek foto dan deskripsi. Halaman ini diperbarui otomatis." : "Foto dan deskripsi dicek otomatis"} />
+          <Step
+            no={1}
+            current={step}
+            busy
+            label="Diperiksa sistem"
+            note={step === 1 ? "Sedang mengecek foto dan deskripsi. Halaman ini diperbarui otomatis." : "Foto dan deskripsi dicek otomatis"}
+          />
           <Step no={2} current={step} label="Diteruskan ke petugas" note={WAITING[ticket.status] ?? "Petugas area menerima pesan Telegram"} />
           <Step no={3} current={step} label="Sedang dikerjakan" note={ticket.accepted_at && `Mulai ${formatDateTime(ticket.accepted_at)}`} />
           <Step no={4} current={step} label="Selesai" note={ticket.resolved_at && formatDateTime(ticket.resolved_at)} last />

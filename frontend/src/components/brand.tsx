@@ -42,7 +42,7 @@ export function Wordmark({ to = "/" }: { to?: string }) {
 /** App bar used on every light screen (KaTo component "App Header"). */
 export function AppHeader({ action, home = "/" }: { action?: ReactNode; home?: string }) {
   return (
-    <header className="safe-top flex items-center justify-between gap-3 pb-4">
+    <header className="safe-top flex items-center justify-between gap-3 px-2 pb-4">
       <Wordmark to={home} />
       {action}
     </header>
@@ -53,11 +53,9 @@ export function Footnote() {
   return <div className="safe-bottom pt-10" aria-hidden />;
 }
 
-/** Narrow single-column frame: the Figma screens are 402px wide; desktop keeps the same measure. */
-export function Screen({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
-  return (
-    <div className={`mx-auto flex min-h-dvh w-full flex-col px-5 ${wide ? "max-w-5xl" : "max-w-md"}`}>{children}</div>
-  );
+/** Page frame: the Figma phone width on small screens, most of the window on desktop. */
+export function Screen({ children }: { children: ReactNode }) {
+  return <div className={`mx-auto flex min-h-dvh w-full flex-col px-3 max-w-md md:max-w-2xl lg:max-w-[102rem] lg:px-8`}>{children}</div>;
 }
 
 /**

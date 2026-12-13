@@ -31,8 +31,9 @@ type ButtonSize = "lg" | "sm";
 const BUTTON_BASE =
   "inline-flex select-none items-center justify-center gap-2 rounded-lg font-medium transition-[background-color,color,transform] duration-200 ease-out active:scale-[0.98] disabled:pointer-events-none";
 const BUTTON_VARIANT: Record<ButtonVariant, string> = {
-  primary: "bg-primary text-white hover:bg-primary-pressed active:bg-primary-pressed disabled:bg-ink/20",
-  secondary: "border border-line-strong bg-page text-ink/95 hover:bg-canvas disabled:text-ink/40",
+  primary:
+    "bg-primary text-white hover:bg-primary-pressed active:bg-primary-pressed shadow-[inset_0_1px_0_rgb(255_255_255/0.3),0_6px_16px_-6px_rgb(0_117_222/0.55)] disabled:bg-ink/20 disabled:shadow-none",
+  secondary: "border border-line-strong bg-page/60 text-ink/95 hover:bg-page/90 disabled:text-ink/40",
   tint: "bg-primary-tint text-primary hover:bg-[#d5eafd] disabled:text-primary/40",
   danger: "bg-danger/10 text-danger hover:bg-danger/15 disabled:text-danger/40",
   ghost: "text-ink/95 hover:bg-ink/[0.05] disabled:text-ink/40",
@@ -55,32 +56,21 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 export function Button({ variant, size, loading, icon: Icon, className, children, disabled, ...rest }: ButtonProps) {
   return (
-    <button
-      type="button"
-      className={buttonClass(variant, size, className)}
-      disabled={disabled || loading}
-      aria-busy={loading || undefined}
-      {...rest}
-    >
+    <button type="button" className={buttonClass(variant, size, className)} disabled={disabled || loading} aria-busy={loading || undefined} {...rest}>
       {loading ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : Icon && <Icon className="size-4" aria-hidden />}
       {children}
     </button>
   );
 }
 
-export function ButtonLink({
-  variant,
-  size,
-  className,
-  ...rest
-}: LinkProps & { variant?: ButtonVariant; size?: ButtonSize; className?: string; children: ReactNode }) {
+export function ButtonLink({ variant, size, className, ...rest }: LinkProps & { variant?: ButtonVariant; size?: ButtonSize; className?: string; children: ReactNode }) {
   return <Link className={buttonClass(variant, size, className)} {...rest} />;
 }
 
-/* Text field: white with a hairline border, blue ring on focus, danger ring on error. */
+/* Text field: near-white glass with a hairline border, blue ring on focus, danger ring on error. */
 
 const FIELD_BASE =
-  "w-full border border-line-strong bg-page text-sm text-ink placeholder:text-ink/40 outline-none transition-[border-color,box-shadow] duration-200 focus:border-primary focus:ring-3 focus:ring-primary/15 disabled:opacity-50 aria-invalid:border-danger aria-invalid:ring-3 aria-invalid:ring-danger/12";
+  "w-full border border-line-strong bg-page/70 text-sm text-ink placeholder:text-ink/60 outline-none transition-[border-color,box-shadow] duration-200 focus:border-primary focus:ring-3 focus:ring-primary/15 disabled:opacity-50 aria-invalid:border-danger aria-invalid:ring-3 aria-invalid:ring-danger/12";
 
 interface FieldProps {
   label: string;
@@ -146,19 +136,11 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   invalid?: boolean;
 }
 
-export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-  { icon: Icon, invalid, className, ...rest },
-  ref,
-) {
+export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ icon: Icon, invalid, className, ...rest }, ref) {
   return (
     <div className="relative">
       {Icon && <Icon className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" aria-hidden />}
-      <input
-        ref={ref}
-        aria-invalid={invalid || undefined}
-        className={cx(FIELD_BASE, "h-11 rounded-lg px-3.5", Icon && "pl-10", className)}
-        {...rest}
-      />
+      <input ref={ref} aria-invalid={invalid || undefined} className={cx(FIELD_BASE, "h-11 rounded-lg px-3.5", Icon && "pl-10", className)} {...rest} />
     </div>
   );
 });
@@ -181,10 +163,10 @@ export function PasswordInput(props: Omit<InputProps, "type">) {
   );
 }
 
-export const TextArea = forwardRef<
-  HTMLTextAreaElement,
-  TextareaHTMLAttributes<HTMLTextAreaElement> & { invalid?: boolean }
->(function TextArea({ invalid, className, ...rest }, ref) {
+export const TextArea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement> & { invalid?: boolean }>(function TextArea(
+  { invalid, className, ...rest },
+  ref,
+) {
   return (
     <textarea
       ref={ref}
@@ -246,7 +228,12 @@ export function Select({
     if (disabled) return;
     const rect = rootRef.current!.getBoundingClientRect();
     setUp(window.innerHeight - rect.bottom < 280 && rect.top > window.innerHeight - rect.bottom);
-    setActive(Math.max(0, choices.findIndex((o) => o.value === current)));
+    setActive(
+      Math.max(
+        0,
+        choices.findIndex((o) => o.value === current),
+      ),
+    );
     setOpen(true);
   };
 
@@ -301,7 +288,7 @@ export function Select({
           FIELD_BASE,
           "flex h-11 items-center rounded-lg pr-10 pl-3.5 text-left",
           open && "border-primary ring-3 ring-primary/15",
-          !selected?.value && "text-ink/40",
+          !selected?.value && "text-ink/60",
         )}
       >
         <span className="truncate">{selected?.label ?? placeholder?.label ?? "Pilih"}</span>
@@ -316,7 +303,7 @@ export function Select({
           role="listbox"
           aria-labelledby={id}
           className={cx(
-            "anim-toast absolute inset-x-0 z-40 max-h-64 overflow-y-auto rounded-xl border border-line bg-page p-1 shadow-[0_4px_12px_rgb(0_0_0/0.1)]",
+            "anim-toast absolute inset-x-0 z-40 max-h-64 overflow-y-auto glass-float rounded-xl p-1 [--glass-alpha:0.86]",
             up ? "bottom-full mb-1.5" : "top-full mt-1.5",
           )}
         >
@@ -375,38 +362,42 @@ export function Checkbox({ label, ...rest }: InputHTMLAttributes<HTMLInputElemen
   );
 }
 
-/* Badge: pill tag with a subtle tone fill. */
+/* Badge: pill tag with a subtle tone fill. Opaque, so the coloured canvas cannot lower the text contrast. */
 
 const BADGE_TONE: Record<Tone, string> = {
-  neutral: "bg-ink/[0.06] text-ink/80",
+  neutral: "bg-[#eae8e6] text-ink/80",
   info: "bg-primary-tint text-primary",
-  warning: "bg-warning-tint/20 text-warning",
-  success: "bg-success/10 text-success",
-  danger: "bg-danger/8 text-danger",
+  warning: "bg-[#fff1d0] text-warning",
+  success: "bg-[#e2f4e8] text-success",
+  danger: "bg-[#fdecea] text-danger",
 };
 
 export function Badge({ tone = "neutral", children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
-  return (
-    <span className={cx("inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-xs font-medium", BADGE_TONE[tone], className)}>
-      {children}
-    </span>
-  );
+  return <span className={cx("inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-xs font-medium", BADGE_TONE[tone], className)}>{children}</span>;
 }
 
 /* Section tabs: floating pills that stay under the thumb while the page scrolls. */
 
 const TAB_ITEM =
-  "flex min-h-9 flex-1 items-center justify-center rounded-md px-3 text-sm font-medium whitespace-nowrap text-ink/55 transition-colors duration-200 hover:text-ink";
+  "flex min-h-9 flex-1 items-center justify-center rounded-md px-3 text-sm font-medium whitespace-nowrap text-ink/65 transition-colors duration-200 hover:text-ink";
 const TAB_ACTIVE = "bg-page !text-ink shadow-[0_1px_2px_rgb(0_0_0/0.08)] ring-1 ring-line";
 
-const PILL =
-  "flex h-9 shrink-0 items-center rounded-full border border-line bg-page px-4 text-sm font-medium whitespace-nowrap text-ink/70 shadow-[0_0.7px_1.5px_rgb(0_0_0/0.015),0_3px_9px_rgb(0_0_0/0.05)] transition-colors duration-200 hover:text-ink";
-const PILL_ACTIVE = "!border-ink !bg-ink !text-white";
+const PILL = "flex h-9 shrink-0 items-center rounded-full glass px-4 text-sm font-medium whitespace-nowrap text-ink/75 transition-colors duration-200 hover:text-ink";
+const PILL_ACTIVE = "!border-ink !bg-ink !bg-none !text-white !shadow-none";
 
-export function TabLinks({ items, label }: { items: { to: LinkProps["to"]; search?: LinkProps["search"]; params?: LinkProps["params"]; label: string; exact?: boolean }[]; label: string }) {
+export function TabLinks({
+  items,
+  label,
+}: {
+  items: { to: LinkProps["to"]; search?: LinkProps["search"]; params?: LinkProps["params"]; label: string; exact?: boolean }[];
+  label: string;
+}) {
   return (
-    <nav aria-label={label} className="sticky top-0 z-20 -mx-5 mt-3 bg-canvas/85 px-5 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 backdrop-blur-md">
-      <div className="-mx-5 flex gap-2 overflow-x-auto px-5 py-1 [scrollbar-width:none]">
+    <nav
+      aria-label={label}
+      className="sticky top-0 z-20 mx-[calc(-1*var(--pane-x))] mt-3 px-(--pane-x) pt-[max(0.5rem,env(safe-area-inset-top))] pb-3 before:absolute before:inset-x-1 before:inset-y-0 before:-z-10 before:mask-b-from-85% before:backdrop-blur-lg"
+    >
+      <div className="mx-[calc(-1*var(--pane-x))] flex gap-2 overflow-x-auto px-(--pane-x) py-1 [scrollbar-width:none]">
         {items.map((item) => (
           <Link
             key={item.label}
@@ -463,7 +454,7 @@ export function Chip({ selected, ...rest }: ButtonHTMLAttributes<HTMLButtonEleme
       aria-pressed={selected}
       className={cx(
         "min-h-9 rounded-full border px-3.5 text-[13px] font-medium transition-colors duration-200",
-        selected ? "border-primary bg-primary-tint text-primary" : "border-line-strong bg-page text-ink/90 hover:bg-ink/[0.04]",
+        selected ? "border-primary bg-primary-tint text-primary" : "border-line-strong bg-page/60 text-ink/90 hover:bg-page/90",
       )}
       {...rest}
     />
@@ -474,7 +465,7 @@ export function Chip({ selected, ...rest }: ButtonHTMLAttributes<HTMLButtonEleme
 
 export function Panel({ className, children, ...rest }: { className?: string; children: ReactNode } & React.HTMLAttributes<HTMLElement>) {
   return (
-    <section className={cx("rounded-card border border-line bg-page p-5", className)} {...rest}>
+    <section className={cx("glass rounded-card p-4 sm:p-5", className)} {...rest}>
       {children}
     </section>
   );
