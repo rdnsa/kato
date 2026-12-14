@@ -20,14 +20,22 @@ INSERT INTO _seed_staff (name, whatsapp, area) VALUES
     ('Muhammad Iqbal Maulana', '', 'Gedung A – Isola Lt. 1'),
     ('Feri Agus Sobari', '', 'Gedung B – Masjid At-Tarbiyah'),
     ('Feri Agus Sobari', '', 'Gedung A – Isola Lt. 1'),
-    ('Joko Waluyo', '', 'Gedung A – Isola Lt. 2–4'),
-    ('Sri', '', 'Gedung C – Gedung Orange Lt. 1–3'),
-    ('Miranda', '', 'Gedung C – Gedung Orange Lt. 1–3'),
-    ('Jajang', '', 'Gedung C – Gedung Orange Lt. 4–5'),
+    ('Joko Waluyo', '', 'Gedung A – Isola Lt. 2'),
+    ('Joko Waluyo', '', 'Gedung A – Isola Lt. 3'),
+    ('Joko Waluyo', '', 'Gedung A – Isola Lt. 4'),
+    ('Sri', '', 'Gedung C – Gedung Orange Lt. 1'),
+    ('Sri', '', 'Gedung C – Gedung Orange Lt. 2'),
+    ('Sri', '', 'Gedung C – Gedung Orange Lt. 3'),
+    ('Miranda', '', 'Gedung C – Gedung Orange Lt. 1'),
+    ('Miranda', '', 'Gedung C – Gedung Orange Lt. 2'),
+    ('Miranda', '', 'Gedung C – Gedung Orange Lt. 3'),
+    ('Jajang', '', 'Gedung C – Gedung Orange Lt. 4'),
+    ('Jajang', '', 'Gedung C – Gedung Orange Lt. 5'),
     ('Rusman', '', 'Gedung G – Gedung Aula'),
     ('Riki Rukmantara', '', 'Gedung G – Gedung Aula'),
     ('Gilang Abdul Aziz', '', 'Gedung H – Gedung Lab'),
-    ('Zidan Muhammad S', '', 'Gedung I – Gedung IoT');
+    ('Zidan Muhammad S', '', 'Gedung I – Gedung IoT Lt. 1'),
+    ('Zidan Muhammad S', '', 'Gedung I – Gedung IoT Lt. 2');
 
 UPDATE _seed_staff SET whatsapp = replace(replace(replace(replace(replace(replace(whatsapp, ' ', ''), '-', ''), '+', ''), '(', ''), ')', ''), '.', '');
 UPDATE _seed_staff SET whatsapp = CASE
