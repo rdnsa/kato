@@ -34,7 +34,7 @@ function Register() {
   const generalError = register.isError && !(register.error instanceof ApiError && register.error.field);
 
   return (
-    <AuthShell title="Buat akun" subtitle="Untuk supervisor kebersihan. Minta kode pendaftaran ke administrator.">
+    <AuthShell backTo="/admin/login" title="Buat akun" subtitle="Untuk supervisor kebersihan. Minta kode pendaftaran ke administrator.">
       <form
         className="flex flex-col gap-4"
         onSubmit={(e) => {

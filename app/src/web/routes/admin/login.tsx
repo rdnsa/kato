@@ -31,7 +31,7 @@ function Login() {
   const fieldError = (field: string) => (login.error instanceof ApiError && login.error.field === field ? login.error.message : null);
 
   return (
-    <AuthShell title="Masuk" subtitle="Halaman supervisor kebersihan. Masuk untuk melihat dan menangani laporan.">
+    <AuthShell backTo="/" title="Masuk" subtitle="Halaman supervisor kebersihan. Masuk untuk melihat dan menangani laporan.">
       <form
         className="flex flex-col gap-4"
         onSubmit={(e) => {

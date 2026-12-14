@@ -1,11 +1,14 @@
+import { useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { AppHeader, BackNav } from "./brand";
 
 /** Supervisor sign-in and sign-up: title and form on the glass pane. */
-export function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
+/** `backTo` is fixed, not history: history.back() would land on /admin, which redirects straight here again. */
+export function AuthShell({ title, subtitle, backTo, children }: { title: string; subtitle: string; backTo: "/" | "/admin/login"; children: ReactNode }) {
+  const navigate = useNavigate();
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-3 md:max-w-2xl lg:max-w-[102rem] lg:px-8">
-      <AppHeader action={<BackNav />} />
+      <AppHeader action={<BackNav onBack={() => void navigate({ to: backTo })} />} />
       <main className="pane anim-rise flex flex-1 flex-col pt-6 lg:justify-center">
         <div className="split">
           <div className="lg:self-center lg:row-span-full">
