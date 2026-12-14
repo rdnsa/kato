@@ -1,5 +1,5 @@
 {
-  "name": "kato-web",
+  "name": "kato",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,7 +12,7 @@
     "db:migrate:local": "wrangler d1 migrations apply kato-upi --local",
     "typecheck": "tsc -b",
     "test": "vitest run",
-    "cf-types": "wrangler types worker/worker-configuration.d.ts"
+    "cf-types": "wrangler types src/server/worker-configuration.d.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.7",

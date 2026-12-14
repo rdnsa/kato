@@ -3,7 +3,7 @@
   "name": "kato",
   // rdnsa Cloudflare account.
   "account_id": "2b672ad4e8f27a584bd22e9ec749e326",
-  "main": "worker/index.ts",
+  "main": "src/server/index.ts",
   "compatibility_date": "2026-11-01",
   "assets": {
     "directory": "./dist",
@@ -17,7 +17,7 @@
       "binding": "DB",
       "database_name": "kato-upi",
       "database_id": "444910e8-cbc8-4731-8636-1ba37ca56c51",
-      "migrations_dir": "migrations"
+      "migrations_dir": "database/migrations"
     }
   ],
   "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "kato-upi-photos" }],

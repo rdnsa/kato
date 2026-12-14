@@ -2,7 +2,7 @@
  * KATO domain: entities of the toilet-report workflow and the business rules from the system
  * proposal (BR-xx references). Nothing here performs I/O; use cases feed in time and data.
  */
-import type { components } from "../../src/api/schema";
+import type { components } from "../shared/api-contract";
 
 type S = components["schemas"];
 export type TicketStatus = S["TicketStatus"];

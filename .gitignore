@@ -6,9 +6,12 @@ dist/
 !.env.example
 .DS_Store
 
-# Local Worker secrets (copy of frontend/.dev.vars.example)
+# Local Worker secrets (copy of app/.dev.vars.example)
 .dev.vars
 
-# Staff seed with real phone numbers (copy of deploy/seed/staff.example.sql)
-deploy/seed/staff.sql
+# Staff seed with real phone numbers (copy of app/database/seeds/staff.example.sql)
+app/database/seeds/staff.sql
 deploy/qr/
+
+# Impeccable design-hook cache
+.impeccable/hook.cache.json

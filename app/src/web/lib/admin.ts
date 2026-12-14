@@ -1,7 +1,7 @@
 import { queryOptions, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { api, unwrap, type Schemas } from "../api/client";
-import type { operations } from "../api/schema";
+import type { operations } from "../../shared/api-contract";
 
 export const meQuery = queryOptions({
   queryKey: ["me"],

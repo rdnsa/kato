@@ -3,7 +3,7 @@
  * transaction; the ticket version trigger makes a stale write abort the whole batch.
  */
 import type { TelegramOwner } from "./crypto";
-import type { components } from "../../src/api/schema";
+import type { components } from "../shared/api-contract";
 import {
   AppError,
   type Assignment,

@@ -3,7 +3,7 @@
 -- Safe to re-run: existing areas and toilets are left untouched, so printed QR codes keep working.
 -- Toilets are labelled "WC 1", "WC 2" per floor and kind; rename them to their real position in
 -- Manajemen > Toilet & QR. Run it after the migrations:
---   npx wrangler d1 execute kato-upi --remote --file ../deploy/seed/campus.sql      (from frontend/)
+--   npx wrangler d1 execute kato-upi --remote --file database/seeds/campus.sql      (from app/)
 --
 -- Building letters match the placement letter used by the AI-complaint project:
 -- A Ki Hajar Dewantara (Isola), B Masjid At-Tarbiyah, C Dewi Sartika (Orange), G RA Kartini (Aula),

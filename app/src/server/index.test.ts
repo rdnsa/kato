@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { getPlatformProxy } from "wrangler";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import type { Env } from "./api/env";
+import type { Env } from "./env";
 import worker from "./index";
 
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<Env>>>;
@@ -111,8 +111,8 @@ beforeAll(async () => {
     TELEGRAM_BOT_USERNAME: "KatoBot",
     TELEGRAM_WEBHOOK_SECRET: "hook-secret",
   };
-  for (const file of readdirSync("migrations").sort()) {
-    await env.DB.batch(statements(readFileSync(`migrations/${file}`, "utf8")).map((s) => env.DB.prepare(s)));
+  for (const file of readdirSync("database/migrations").sort()) {
+    await env.DB.batch(statements(readFileSync(`database/migrations/${file}`, "utf8")).map((s) => env.DB.prepare(s)));
   }
   stubOutbound();
 }, 60_000);

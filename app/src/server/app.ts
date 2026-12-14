@@ -2,7 +2,7 @@
  * KATO use cases, split by actor: reporter, AI validation, Telegram dispatch, staff task link,
  * supervisor auth, dashboard and master data, recaps. Port of the former Rust application layer.
  */
-import type { components } from "../../src/api/schema";
+import type { components } from "../shared/api-contract";
 import {
   constantTimeEqualText,
   DUMMY_PASSWORD_HASH,
