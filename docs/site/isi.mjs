@@ -367,8 +367,9 @@ ${table(["Bagian", "Teknologi", "Kegunaan"], [
 ])}
 <h3>5.2 Struktur kode</h3>
 ${table(["Lokasi", "Isi"], [
-  ["<code>frontend/src/routes</code>", "Halaman web"], ["<code>frontend/src/features</code>", "Formulir laporan dan halaman manajemen"], ["<code>frontend/worker/index.ts</code>", "Rute API, sesi, webhook, dan cron"], ["<code>frontend/worker/api/app.ts</code>", "Alur bisnis: laporan, penugasan, rekap, akun"],
-  ["<code>frontend/worker/api/domain.ts</code>", "Aturan status tiket dan validasi data"], ["<code>frontend/worker/api/db.ts</code>", "Kueri database dan antrean pekerjaan"], ["<code>frontend/worker/api/integrations.ts</code>", "Gemini, Telegram, dan Resend"], ["<code>frontend/migrations</code>", "Skema database"], ["<code>docs</code>", "Arsitektur, panduan rilis, catatan keputusan, dan dokumen ini (tampil di /docs)"],
+  ["<code>app/src/web/routes</code>", "Halaman web"], ["<code>app/src/web/features</code>", "Formulir laporan (report) dan halaman supervisor (admin)"], ["<code>app/src/web/components/ui</code>", "Komponen tampilan bersama: tombol, isian, panel"],
+  ["<code>app/src/server/domain</code>", "Aturan status tiket dan validasi data, tanpa akses database"], ["<code>app/src/server/application</code>", "Alur bisnis: laporan, pemeriksaan AI, penugasan, rekap, akun"], ["<code>app/src/server/infrastructure</code>", "Database D1, Gemini, Telegram, dan Resend"], ["<code>app/src/server/http</code>", "Rute API, sesi, dan webhook Telegram"], ["<code>app/src/server/main.ts</code>", "Merangkai semuanya, termasuk cron"],
+  ["<code>app/database</code>", "Skema database (migrations) dan data awal kampus (seeds)"], ["<code>docs</code>", "Arsitektur, panduan rilis, catatan keputusan, dan dokumen ini (tampil di /docs)"],
 ])}
 <h3>5.3 Rancangan database</h3>
 ${mm(`erDiagram
@@ -447,7 +448,7 @@ ${ul("Kata sandi disimpan sebagai hash PBKDF2-SHA256 dengan 100.000 putaran dan 
 ${table(["Nama", "Jenis", "Kegunaan"], [["APP_SECRET", "Rahasia", "Menandatangani tautan. Mengubahnya membatalkan semua tautan lama"], ["GEMINI_API_KEYS", "Rahasia", "Kunci Gemini, dipakai berurutan jika kuota habis"], ["SUPERVISOR_SIGNUP_CODE", "Rahasia", "Kode pendaftaran supervisor. Hapus untuk menutup pendaftaran"], ["TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET", "Rahasia", "Bot dan webhook Telegram"], ["RESEND_API_KEY, MAIL_FROM", "Rahasia", "Pengiriman email"], ["PUBLIC_BASE_URL, GEMINI_MODEL, TELEGRAM_BOT_USERNAME", "Biasa", "Ada di wrangler.jsonc"]])}
 ${p("Nilai rahasia disimpan di Cloudflare dan di file <code>.dev.vars</code> yang tidak masuk Git. Jangan menuliskannya di dokumen, chat, atau kode.")}
 <h3>5.8 Menjalankan dan merilis</h3>
-<pre class="code">cd frontend
+<pre class="code">cd app
 npm ci                     # pasang dependensi
 npm run db:migrate:local   # siapkan database lokal
 npm run dev:api            # API di port 8787
@@ -462,7 +463,7 @@ ${table(["Gejala", "Kemungkinan penyebab", "Tindakan"], [
   ["Supervisor tidak menerima eskalasi", "Telegram supervisor belum terhubung", "Hubungkan dari Manajemen, bagian Pengaturan. Pesan lama tidak dikirim ulang, jadi tangani tiketnya dari dashboard"],
   ["Email rekap gagal dengan kode 403", "Alamat tujuan bukan pemilik akun Resend", "Samakan emailnya, atau verifikasi domain di Resend"],
   ["Semua laporan dieskalasi karena AI", "Kunci Gemini salah atau kuotanya habis", "Periksa log, lalu perbarui GEMINI_API_KEYS"],
-  ["wrangler: Required Worker name missing", "Perintah dijalankan di folder yang salah", "Jalankan dari folder frontend"],
+  ["wrangler: Required Worker name missing", "Perintah dijalankan di folder yang salah", "Jalankan dari folder app"],
 ])}`;
 
 const panduan = () => `
@@ -496,7 +497,7 @@ const uji = () => `
 <h3>7.1 Ringkasan hasil</h3>
 ${table(["Jenis pengujian", "Cakupan", "Hasil per 10 Desember 2026"], [["Tes unit", "14 kasus: aturan, keamanan, format, antrean luring", "14 lulus"], ["Tes integrasi API", "22 kasus lewat API dengan database lokal. Gemini, Telegram, dan Resend disimulasikan", "22 lulus"], ["Uji coba di sistem yang berjalan", "10 pemeriksaan", "9 lulus, 1 gagal (email rekap ke alamat lain)"], ["Uji penerimaan pengguna (UAT)", "12 skenario disiapkan", "Belum dilakukan"], ["Uji beban, keamanan independen, dan banyak perangkat", "Belum disiapkan", "Belum dilakukan"]])}
 <h3>7.2 Lingkungan dan cara menjalankan</h3>
-${p("Tes otomatis memakai Vitest. Tes integrasi menjalankan Worker dengan D1 dan R2 lokal. Jalankan <code>npm test</code> dari folder <code>frontend</code>. Langkah, data uji, dan hasil setiap skenario ada di bab 8.")}
+${p("Tes otomatis memakai Vitest. Tes integrasi menjalankan Worker dengan D1 dan R2 lokal. Jalankan <code>npm test</code> dari folder <code>app</code>. Langkah, data uji, dan hasil setiap skenario ada di bab 8.")}
 <h3>7.3 Tes unit</h3>
 ${table(["ID", "Yang diuji", "Terkait", "Hasil"], [
   ["TU-01", "Membaca token dari tautan QR", "BR-01", L], ["TU-02", "Menolak QR yang bukan tautan laporan", "BR-02", L], ["TU-03", "Format nomor HP Indonesia", "BR-29", L], ["TU-04", "Menyimpan laporan saat jaringan putus", "BR-32", L], ["TU-05", "Tidak mengantrekan laporan yang ditolak server", "BR-32", L], ["TU-06", "Mengirim antrean berurutan dan berhenti saat jaringan putus lagi", "BR-32", L],

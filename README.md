@@ -6,30 +6,31 @@ Toilet cleanliness reporting for UPI Kampus Tasikmalaya. A visitor scans the QR 
 - **Petugas** (staff): no account. Tasks arrive on Telegram with a signed link to `/t/{token}` to accept and upload proof.
 - **Supervisor**: logs in at `/admin` for the dashboard, recaps with Excel export, staff, toilets and QR stickers, areas, rules and the Telegram connection.
 
-Product context and design principles live in [PRODUCT.md](PRODUCT.md).
+Product context lives in [docs/product.md](docs/product.md), the visual system in [docs/design-system.md](docs/design-system.md).
 
 ## Repository
 
 | Path | What |
 |---|---|
-| `frontend/` | React 19 + Vite 8 + TanStack Router/Query + Tailwind v4 web app |
-| `frontend/worker/` | Cloudflare Worker: serves the app, runs the API (`/api/*`) and the per-minute cron |
-| `frontend/migrations/` | D1 schema |
-| `deploy/seed/` | Campus areas, toilets and staff for D1 |
-| `docs/` | [Architecture](docs/architecture.md), [deployment](docs/deployment.md), [decisions](docs/adr/) |
+| `app/` | The deployable: one Cloudflare Worker that serves the web app, runs the API (`/api/*`) and the per-minute cron |
+| `app/src/web/` | React 19 + Vite 8 + TanStack Router/Query + Tailwind v4 web app, grouped by feature |
+| `app/src/server/` | The Worker, in layers: `domain`, `application`, `infrastructure`, `http` |
+| `app/src/shared/` | The API contract both sides compile against |
+| `app/database/` | D1 migrations and seed data (campus areas, toilets, staff) |
+| `docs/` | [Architecture](docs/architecture.md), [deployment](docs/deployment.md), [decisions](docs/decisions/), the user guide site (`docs/site/`) |
 
-Until December 2026 the API was a Rust service on a VPS; it lives in git history before the Cloudflare-only move ([ADR 7](docs/adr/0007-cloudflare-only.md)).
+Until December 2026 the API was a Rust service on a VPS; it lives in git history before the Cloudflare-only move ([ADR 7](docs/decisions/0007-cloudflare-only.md)).
 
 ## Local development
 
-Needs Node 22.12+. Everything runs locally: Wrangler simulates D1 and R2 in `frontend/.wrangler/`.
+Needs Node 22.12+. Everything runs locally: Wrangler simulates D1 and R2 in `app/.wrangler/`.
 
 ```sh
-cd frontend
+cd app
 npm install
 cp .dev.vars.example .dev.vars    # fill in APP_SECRET, GEMINI_API_KEYS, SUPERVISOR_SIGNUP_CODE
 npm run db:migrate:local
-npx wrangler d1 execute kato-upi --local --file ../deploy/seed/campus.sql
+npx wrangler d1 execute kato-upi --local --file database/seeds/campus.sql
 npm run build                     # the Worker serves dist/ for non-API paths
 
 npm run dev:api                   # API on 127.0.0.1:8787
@@ -41,10 +42,10 @@ Without a Telegram bot and Resend key, tasks escalate to the dashboard and e-mai
 ## Checks
 
 ```sh
-cd frontend && npx vite build && npx tsc -b && npx vitest run
+cd app && npx vite build && npx tsc -b && npx vitest run
 ```
 
-`npx vite build` regenerates `src/routeTree.gen.ts`, which the type check needs. The Worker tests in `worker/index.test.ts` run the API end to end against local D1 and R2, with Gemini and Telegram stubbed.
+`npx vite build` regenerates `src/web/routeTree.gen.ts`, which the type check needs. The Worker tests in `src/server/main.test.ts` run the API end to end against local D1 and R2, with Gemini and Telegram stubbed.
 
 CI (`.github/workflows/ci.yml`) runs the same checks and deploys on `v*` tags.
 

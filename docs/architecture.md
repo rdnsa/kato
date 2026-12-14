@@ -30,22 +30,26 @@ flowchart LR
   W --> RS
 ```
 
-One Worker does everything. Requests for the web app are answered from its static assets without running any code (`run_worker_first` covers only `/api/*`). API requests run the router in `frontend/worker/index.ts`. A cron trigger runs the same Worker once a minute for background work. [ADR 7](adr/0007-cloudflare-only.md) explains why there is no server.
+One Worker does everything. Requests for the web app are answered from its static assets without running any code (`run_worker_first` covers only `/api/*`). API requests run the router built in `app/src/server/main.ts`. A cron trigger runs the same Worker once a minute for background work. [ADR 7](decisions/0007-cloudflare-only.md) explains why there is no server.
 
 ## Worker layout
 
 | File | Holds |
 |---|---|
-| `worker/index.ts` | Routes, the error envelope, session cookie, security headers, the `scheduled` handler |
-| `worker/api/app.ts` | Use cases: report, AI validation, Telegram dispatch, task link, auth, dashboard, master data, recaps, the job runner |
-| `worker/api/domain.ts` | Ticket state machine, field validation, settings defaults, labels. No I/O |
-| `worker/api/db.ts` | D1 queries, the atomic ticket commit, job queue, sessions, rate limits, read models |
-| `worker/api/integrations.ts` | Gemini, Telegram and Resend clients |
-| `worker/api/crypto.ts` | Task-link signatures, device fingerprints, PBKDF2 passwords |
-| `worker/api/jpeg.ts`, `xlsx.ts` | Upload check and metadata stripping; the recap workbook |
-| `migrations/` | D1 schema, applied with `npm run db:migrate` |
+Paths are under `app/src/server/`. Each layer imports only from the layers above it in this table.
 
-Response types come from `src/api/schema.d.ts`, the contract the web client is built on. It was generated from the former Rust API; edit it by hand when an endpoint changes.
+| Folder | Holds |
+|---|---|
+| `domain/` | Ticket state machine, field validation, settings defaults, labels, errors. No I/O |
+| `application/` | Use cases, one file each: report, AI validation, Telegram dispatch and bot, task link, auth, admin, recaps, the job runner. `context.ts` holds what they share |
+| `infrastructure/` | D1 repositories (`database/`: tickets, jobs, places, people, sessions, settings, read models), Gemini, Telegram and Resend clients, crypto, JPEG check, the recap workbook |
+| `http/` | Router, request parsing, session cookie, responses, one route file per audience (public, task, Telegram webhook, admin) |
+| `config/env.ts` | Reads the Worker bindings and variables |
+| `main.ts` | Wires everything together; the `fetch` and `scheduled` handlers |
+
+The D1 schema lives in `app/database/migrations/`, applied with `npm run db:migrate`.
+
+Response types come from `app/src/shared/api-contract.d.ts`, the contract the web client is built on. It was generated from the former Rust API; edit it by hand when an endpoint changes.
 
 ## Ticket lifecycle
 
@@ -91,8 +95,8 @@ A Telegram or Gemini outage delays work without losing it.
 
 ## Integrations
 
-- **Gemini:** keys from `GEMINI_API_KEYS` are tried in order. A key that hits a rate limit cools down and the next one is used ([ADR 6](adr/0006-gemini-key-fallback.md)).
-- **Telegram:** one bot ([ADR 8](adr/0008-telegram.md)). A bot cannot write first, so every staff member and supervisor has a signed `t.me` link; pressing Start there stores their chat id. Only connected staff are picked for tasks. Updates arrive at `/api/v1/webhooks/telegram` and need the `TELEGRAM_WEBHOOK_SECRET` header. Telegram has no idempotency key, so a job cut off right after sending can repeat a message.
+- **Gemini:** keys from `GEMINI_API_KEYS` are tried in order. A key that hits a rate limit cools down and the next one is used ([ADR 6](decisions/0006-gemini-key-fallback.md)).
+- **Telegram:** one bot ([ADR 8](decisions/0008-telegram.md)). A bot cannot write first, so every staff member and supervisor has a signed `t.me` link; pressing Start there stores their chat id. Only connected staff are picked for tasks. Updates arrive at `/api/v1/webhooks/telegram` and need the `TELEGRAM_WEBHOOK_SECRET` header. Telegram has no idempotency key, so a job cut off right after sending can repeat a message.
 - **Resend:** the monthly recap e-mail. Sends carry an idempotency key, so a retried job does not mail twice.
 
 ## Security
@@ -106,7 +110,8 @@ A Telegram or Gemini outage delays work without losing it.
 
 ## Frontend
 
-- File-based routes in `frontend/src/routes`. The admin pages sit under the pathless `admin/_panel` layout, which checks the session in `beforeLoad`.
+- Code lives in `app/src/web/`: `routes/` (file-based pages), `features/report` and `features/admin` (forms, queries and sections for each audience), `components/ui/` (the shared UI kit), `lib/` (formatting, labels, camera), `api/client.ts`.
+- File-based routes in `app/src/web/routes`. The admin pages sit under the pathless `admin/_panel` layout, which checks the session in `beforeLoad`.
 - Server state uses TanStack Query. While a dashboard tab is visible it refetches tickets, summary and recap every 20 seconds.
 - Reports are queued in IndexedDB when the phone is offline and sent once it is back online, with a `client_request_id` that makes the retry idempotent.
 - Photos come from the live camera (`getUserMedia`), with the system camera through `<input capture>` as fallback. Both paths re-encode through a canvas before upload.

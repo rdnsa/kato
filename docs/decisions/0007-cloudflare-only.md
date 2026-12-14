@@ -8,7 +8,7 @@ The team decided not to run a VPS (December 2026). The Rust API, Postgres, Redis
 
 ## Decision
 
-The Worker in `frontend/worker/` serves the web app and the whole API. It is a TypeScript port of the Rust use cases with the same routes, payloads and error envelope, so the web client did not change.
+The Worker (now `app/src/server/`) serves the web app and the whole API. It is a TypeScript port of the Rust use cases with the same routes, payloads and error envelope, so the web client did not change.
 
 - Postgres becomes D1. Every write that belongs to one ticket goes into one `db.batch`, which D1 runs as a transaction. A trigger aborts the batch when the ticket's `version` is stale, which replaces `SELECT ... FOR UPDATE`.
 - Photos go to R2. Workers cannot afford to decode images, so the browser re-encodes every photo through a canvas (rotation applied, metadata dropped, longest edge 1600 px) and the Worker only checks the JPEG structure, the frame size and strips metadata segments.

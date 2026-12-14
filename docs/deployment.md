@@ -6,13 +6,13 @@ Current production:
 
 | What | Value |
 |---|---|
-| Cloudflare account | rdnsa (`account_id` in `frontend/wrangler.jsonc`) |
+| Cloudflare account | rdnsa (`account_id` in `app/wrangler.jsonc`) |
 | Worker | `kato`, at https://kato.yvrtz.workers.dev |
 | D1 database | `kato-upi` |
 | R2 bucket | `kato-upi-photos` |
 | Cron | every minute |
 
-All commands below run from `frontend/`.
+All commands below run from `app/`.
 
 ## What you need
 
@@ -57,12 +57,12 @@ Later releases can deploy from CI on `v*` tags when the repository has `CLOUDFLA
 ## 4. Campus data
 
 ```sh
-npx wrangler d1 execute kato-upi --remote --file ../deploy/seed/campus.sql
-cp ../deploy/seed/staff.example.sql ../deploy/seed/staff.sql   # fill in the phone numbers
-npx wrangler d1 execute kato-upi --remote --file ../deploy/seed/staff.sql
+npx wrangler d1 execute kato-upi --remote --file database/seeds/campus.sql
+cp database/seeds/staff.example.sql database/seeds/staff.sql   # fill in the phone numbers
+npx wrangler d1 execute kato-upi --remote --file database/seeds/staff.sql
 ```
 
-`campus.sql` creates the 8 areas and 46 toilets, `staff.sql` the 10 cleaning staff and their areas (several may share one number while testing). Both are safe to re-run. `staff.sql` is git-ignored because it holds phone numbers. Later changes go through **Manajemen** in the app.
+`campus.sql` creates the 14 areas (one per building floor) and 46 toilets, `staff.sql` the 10 cleaning staff and their areas (several may share one number while testing). Both are safe to re-run. `staff.sql` is git-ignored because it holds phone numbers. Later changes go through **Manajemen** in the app.
 
 ## 5. First supervisor
 
