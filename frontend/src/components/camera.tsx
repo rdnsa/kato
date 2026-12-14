@@ -6,14 +6,35 @@ import { cameraSettingsSteps, hasTorch, openCamera, setTorch } from "../lib/came
 /** The server stores photos as sent, so the browser does the resizing. */
 const MAX_EDGE = 1600;
 
+/** Average brightness 0-255 below which a photo counts as black (lens covered, lights off). */
+const DARK_LUMA = 22;
+
+/** Mean brightness of a 32x32 thumbnail of the canvas. */
+function meanLuma(canvas: HTMLCanvasElement): number {
+  const small = document.createElement("canvas");
+  small.width = small.height = 32;
+  const ctx = small.getContext("2d", { willReadFrequently: true })!;
+  ctx.drawImage(canvas, 0, 0, 32, 32);
+  const px = ctx.getImageData(0, 0, 32, 32).data;
+  let sum = 0;
+  for (let i = 0; i < px.length; i += 4) sum += 0.299 * px[i]! + 0.587 * px[i + 1]! + 0.114 * px[i + 2]!;
+  return sum / (px.length / 4);
+}
+
+interface Shot {
+  blob: Blob;
+  dark: boolean;
+}
+
 /** Draws onto a canvas and re-encodes: applies the rotation, drops EXIF/GPS, turns HEIC into JPEG. */
-function toJpeg(source: CanvasImageSource, width: number, height: number): Promise<Blob> {
+function toJpeg(source: CanvasImageSource, width: number, height: number): Promise<Shot> {
   const scale = Math.min(1, MAX_EDGE / Math.max(width, height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
   canvas.getContext("2d")!.drawImage(source, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("encode failed"))), "image/jpeg", 0.82));
+  const dark = meanLuma(canvas) < DARK_LUMA;
+  return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve({ blob, dark }) : reject(new Error("encode failed"))), "image/jpeg", 0.82));
 }
 
 type Stage = "starting" | "live" | "review" | "fallback";
@@ -36,7 +57,7 @@ export function CameraCapture({ onConfirm, onClose, confirmLabel = "Kirim foto" 
   const streamRef = useRef<MediaStream | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [stage, setStage] = useState<Stage>("starting");
-  const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
+  const [photo, setPhoto] = useState<{ blob: Blob; url: string; dark: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [flash, setFlash] = useState(false);
@@ -87,10 +108,10 @@ export function CameraCapture({ onConfirm, onClose, confirmLabel = "Kirim foto" 
 
   const toggleTorch = async (on: boolean) => setTorchState(await setTorch(streamRef.current, on));
 
-  const keep = (blob: Blob) => {
+  const keep = ({ blob, dark }: Shot) => {
     if (torch) void toggleTorch(false);
-    setPhoto({ blob, url: URL.createObjectURL(blob) });
-    setError(null);
+    setPhoto({ blob, dark, url: URL.createObjectURL(blob) });
+    setError(dark ? "Foto terlalu gelap, kondisi toilet tidak terlihat. Nyalakan lampu atau senter, lalu foto ulang." : null);
     setStage("review");
     setFlash(true);
     setTimeout(() => setFlash(false), 2200);
@@ -111,7 +132,7 @@ export function CameraCapture({ onConfirm, onClose, confirmLabel = "Kirim foto" 
   };
 
   const confirm = async () => {
-    if (!photo) return;
+    if (!photo || photo.dark) return;
     setBusy(true);
     setError(null);
     try {
@@ -213,8 +234,8 @@ export function CameraCapture({ onConfirm, onClose, confirmLabel = "Kirim foto" 
             <button
               type="button"
               onClick={() => void confirm()}
-              disabled={busy}
-              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary font-medium text-white disabled:opacity-70"
+              disabled={busy || photo?.dark}
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary font-medium text-white disabled:opacity-50"
             >
               {busy && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
               {busy ? "Mengirim…" : confirmLabel}

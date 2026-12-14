@@ -215,7 +215,7 @@ describe("KATO worker", () => {
   });
 
   it("takes a report, validates it with AI and notifies the PIC", async () => {
-    geminiAnswer = { relevant: true, reason: "Lantai basah.", duplicate_of: null, categories: ["wet_floor"], task_suggestion: "Pel lantai." };
+    geminiAnswer = { photo_ok: true, reason: "Lantai basah.", duplicate_of: null, categories: ["wet_floor"], task_suggestion: "Pel lantai." };
     const form = new FormData();
     form.set("description", "Lantai sangat basah dan licin di dekat wastafel");
     form.set("device_id", "device-12345678");
@@ -295,7 +295,7 @@ describe("KATO worker", () => {
     const toilet = await json<{ report_url: string }>(
       await call("POST", "/api/v1/admin/toilets", { headers, json: { area_id: area.id, building: "Gedung H", floor: 1, kind: "male", label: "WC 1" } }),
     );
-    geminiAnswer = { relevant: true, reason: "Bau.", duplicate_of: null, categories: ["odor"], task_suggestion: "Siram dan semprot pewangi." };
+    geminiAnswer = { photo_ok: true, reason: "Bau.", duplicate_of: null, categories: ["odor"], task_suggestion: "Siram dan semprot pewangi." };
     const form = new FormData();
     form.set("description", "Bau sekali sejak pagi, tolong dibersihkan");
     form.set("device_id", "device-87654321");
@@ -348,7 +348,7 @@ describe("KATO worker", () => {
     expect(picked).toEqual({ id: expect.any(String), building: "Gedung C", floor: 2, kind: "female", label: "WC 1" });
     expect(JSON.stringify(list)).not.toContain(qrToken);
 
-    geminiAnswer = { relevant: true, reason: "Sabun habis.", duplicate_of: null, categories: ["supplies"], task_suggestion: "Isi sabun." };
+    geminiAnswer = { photo_ok: true, reason: "Sabun habis.", duplicate_of: null, categories: ["supplies"], task_suggestion: "Isi sabun." };
     const form = new FormData();
     form.set("toilet_id", String(picked.id));
     form.set("description", "Sabun cuci tangan habis sejak pagi");
@@ -394,7 +394,7 @@ describe("KATO worker", () => {
   const asAdmin = (method: string, path: string, body?: unknown) => call(method, `/api/v1/admin/${path}`, { headers: { cookie }, json: body });
   const ticketId = async (number: string) =>
     (await json<{ items: { id: string; number: string }[] }>(await asAdmin("GET", "tickets?per_page=100"))).items.find((t) => t.number === number)!.id;
-  const valid = { relevant: true, reason: "Kotor.", duplicate_of: null, categories: ["dirty_floor"], task_suggestion: "Pel lantai." };
+  const valid = { photo_ok: true, reason: "Kotor.", duplicate_of: null, categories: ["dirty_floor"], task_suggestion: "Pel lantai." };
 
   it("refuses incomplete reports and more than five per device per hour", async () => {
     geminiAnswer = valid;
@@ -406,8 +406,12 @@ describe("KATO worker", () => {
     expect((await submit({ device_id })).status).toBe(429);
   });
 
-  it("accepts every report that is not a duplicate and links duplicates to the first ticket", async () => {
-    geminiAnswer = { ...valid, relevant: false, reason: "Foto bukan toilet." };
+  it("rejects black or non-toilet photos, accepts the rest and links duplicates to the first ticket", async () => {
+    geminiAnswer = { ...valid, photo_ok: false, reason: "Foto terlalu gelap." };
+    const { ticket_number: dark } = await submit();
+    expect(await json(await call("GET", `/api/v1/reports/${dark}`))).toMatchObject({ status: "rejected", rejection_reason: "Foto terlalu gelap." });
+
+    geminiAnswer = { ...valid, categories: [] };
     const { ticket_number: accepted } = await submit();
     expect(await status(accepted)).not.toMatch(/validating|rejected/);
 
