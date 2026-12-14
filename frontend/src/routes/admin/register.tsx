@@ -103,6 +103,9 @@ function Register() {
               invalid={invalid}
               icon={KeyRound}
               autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               required
               value={form.signup_code}
               onChange={set("signup_code")}

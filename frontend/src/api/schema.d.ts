@@ -743,7 +743,9 @@ export interface components {
                 number: string;
                 /** Format: date-time */
                 resolved_at?: string | null;
+                report_photo_id: components["schemas"]["PhotoId"];
                 staff_name?: string | null;
+                task_suggestion?: string | null;
                 status: components["schemas"]["TicketStatus"];
                 toilet: components["schemas"]["ToiletSummary"];
             }[];
@@ -958,7 +960,9 @@ export interface components {
             number: string;
             /** Format: date-time */
             resolved_at?: string | null;
+            report_photo_id: components["schemas"]["PhotoId"];
             staff_name?: string | null;
+            task_suggestion?: string | null;
             status: components["schemas"]["TicketStatus"];
             toilet: components["schemas"]["ToiletSummary"];
         };

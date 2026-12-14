@@ -58,13 +58,11 @@ function SideItem({ to, label, icon: Icon }: { to: "/admin/rekap" | "/admin/mana
   return (
     <Link
       to={to}
-      aria-label={label}
-      title={label}
-      className="group flex h-full flex-1 flex-col items-center justify-center gap-1 text-ink/55 transition-colors duration-200 hover:text-ink/80 aria-[current=page]:text-primary"
+      className="group flex h-full flex-1 flex-col items-center justify-center gap-0.5 text-ink/55 transition-colors duration-200 hover:text-ink/80 aria-[current=page]:text-primary"
       activeProps={{ "aria-current": "page" }}
     >
-      <Icon className="size-6" strokeWidth={1.75} aria-hidden />
-      <span className="size-1.5 rounded-full bg-primary opacity-0 transition-opacity duration-200 group-aria-[current=page]:opacity-100" aria-hidden />
+      <Icon className="size-[22px]" strokeWidth={1.75} aria-hidden />
+      <span className="text-[11px] leading-none font-medium group-aria-[current=page]:font-semibold">{label}</span>
     </Link>
   );
 }
@@ -86,8 +84,6 @@ function BottomNav() {
 
         <Link
           to="/admin"
-          aria-label="Dashboard"
-          title="Dashboard"
           activeOptions={{ exact: true }}
           activeProps={{ "aria-current": "page" }}
           className="group absolute -top-4 left-1/2 flex -translate-x-1/2 flex-col items-center"
@@ -95,7 +91,7 @@ function BottomNav() {
           <span className="grid size-14 place-items-center rounded-full bg-primary text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_6px_16px_-4px_rgb(0_117_222/0.5)] transition-[background-color,transform] duration-200 group-hover:bg-primary-pressed group-active:scale-95">
             <LayoutGrid className="size-6" strokeWidth={1.75} aria-hidden />
           </span>
-          <span className="mt-1.5 size-1.5 rounded-full bg-primary opacity-0 transition-opacity duration-200 group-aria-[current=page]:opacity-100" aria-hidden />
+          <span className="mt-1 text-[11px] leading-none font-medium text-ink/55 group-aria-[current=page]:font-semibold group-aria-[current=page]:text-primary">Dashboard</span>
         </Link>
       </div>
     </nav>

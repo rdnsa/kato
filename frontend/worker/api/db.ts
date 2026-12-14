@@ -565,7 +565,7 @@ export class Db {
   // Read models --------------------------------------------------------------------------
 
   private static LIST_COLUMNS = `t.id, t.number, t.status, o.id AS toilet_id, o.building, o.floor, o.kind, o.label,
-    t.description, t.issue_categories, t.escalation_reason, s.name AS staff_name, t.created_at, t.accepted_at, t.resolved_at`;
+    t.description, t.issue_categories, t.escalation_reason, s.name AS staff_name, t.created_at, t.accepted_at, t.resolved_at, t.report_photo_id, t.task_suggestion`;
   private static LIST_FROM = `FROM tickets t JOIN toilets o ON o.id = t.toilet_id
     LEFT JOIN assignments a ON a.id = t.current_assignment_id LEFT JOIN staff s ON s.id = a.staff_id`;
 
@@ -582,6 +582,8 @@ export class Db {
       created_at: r.created_at as string,
       accepted_at: (r.accepted_at as string | null) ?? null,
       resolved_at: (r.resolved_at as string | null) ?? null,
+      report_photo_id: r.report_photo_id as string,
+      task_suggestion: (r.task_suggestion as string | null) ?? null,
     };
   }
 
@@ -616,8 +618,8 @@ export class Db {
 
   async ticketDetail(id: string): Promise<S["TicketDetail"] | null> {
     const row = await this.first<Row>(
-      `SELECT ${Db.LIST_COLUMNS}, t.report_photo_id, t.proof_photo_id, p.number AS parent_ticket_number, t.rejection_reason,
-         t.task_suggestion ${Db.LIST_FROM} LEFT JOIN tickets p ON p.id = t.parent_ticket_id WHERE t.id = ?`,
+      `SELECT ${Db.LIST_COLUMNS}, t.proof_photo_id, p.number AS parent_ticket_number, t.rejection_reason
+         ${Db.LIST_FROM} LEFT JOIN tickets p ON p.id = t.parent_ticket_id WHERE t.id = ?`,
       id,
     );
     if (!row) return null;

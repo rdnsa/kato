@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import type { Schemas } from "../api/client";
+import { photoUrl, type Schemas } from "../api/client";
 import { meQuery } from "../lib/admin";
 import { formatDateTime } from "../lib/format";
 import { ESCALATION_REASON, ISSUE_CATEGORY, TICKET_STATUS, toiletName, toiletPlace, type Tone } from "../lib/labels";
@@ -35,21 +35,39 @@ export function StatusBadge({ status }: { status: Schemas["TicketStatus"] }) {
 /** Figma "Ticket Card": number, time, status, place, complaint, who handles it. */
 export function TicketCard({ ticket }: { ticket: Schemas["TicketListItem"] }) {
   return (
-    <Link to="/admin/tiket/$id" params={{ id: ticket.id }} className="block glass rounded-card p-4 transition-[border-color] duration-200 hover:border-primary/40">
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-sm">
-          <span className="font-semibold tabular">{ticket.number}</span> <span className="text-muted">{formatDateTime(ticket.created_at)}</span>
-        </p>
-        <StatusBadge status={ticket.status} />
+    <Link
+      to="/admin/tiket/$id"
+      params={{ id: ticket.id }}
+      className="flex gap-4 glass rounded-card p-4 transition-[border-color] duration-200 hover:border-primary/40"
+    >
+      <img
+        src={photoUrl(ticket.report_photo_id)}
+        alt={`Foto keluhan ${ticket.number}`}
+        loading="lazy"
+        className="size-20 shrink-0 rounded-xl border border-line bg-ink/5 object-cover sm:size-24"
+      />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-start justify-between gap-3">
+          <p className="text-sm">
+            <span className="font-semibold tabular">{ticket.number}</span> <span className="text-muted">{formatDateTime(ticket.created_at)}</span>
+          </p>
+          <StatusBadge status={ticket.status} />
+        </div>
+        <p className="mt-1.5 font-semibold">{toiletName(ticket.toilet)}</p>
+        <p className="text-xs text-muted">{toiletPlace(ticket.toilet)}</p>
+        <p className="mt-2 line-clamp-2 text-sm">{ticket.description}</p>
+        {ticket.issue_categories.length > 0 && <p className="mt-1.5 text-xs text-muted">Kategori: {ticket.issue_categories.map((c) => ISSUE_CATEGORY[c]).join(", ")}</p>}
+        {ticket.task_suggestion && (
+          <p className="mt-2 rounded-lg bg-primary-tint/60 px-3 py-2 text-xs leading-relaxed">
+            <span className="font-semibold text-primary">Saran untuk petugas: </span>
+            {ticket.task_suggestion}
+          </p>
+        )}
+        <p className="mt-1.5 text-xs text-muted">PIC: {ticket.staff_name ?? "–"}</p>
+        {ticket.status === "escalated" && ticket.escalation_reason && (
+          <p className="mt-1.5 text-xs font-medium text-danger">{ESCALATION_REASON[ticket.escalation_reason]}</p>
+        )}
       </div>
-      <p className="mt-1.5 font-semibold">{toiletName(ticket.toilet)}</p>
-      <p className="text-xs text-muted">{toiletPlace(ticket.toilet)}</p>
-      <p className="mt-2 line-clamp-2 text-sm">{ticket.description}</p>
-      {ticket.issue_categories.length > 0 && <p className="mt-1.5 text-xs text-muted">Kategori: {ticket.issue_categories.map((c) => ISSUE_CATEGORY[c]).join(", ")}</p>}
-      <p className="mt-1 text-xs text-muted">PIC: {ticket.staff_name ?? "–"}</p>
-      {ticket.status === "escalated" && ticket.escalation_reason && (
-        <p className="mt-1.5 text-xs font-medium text-danger">{ESCALATION_REASON[ticket.escalation_reason]}</p>
-      )}
     </Link>
   );
 }

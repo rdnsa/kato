@@ -80,7 +80,7 @@ function Detail({ ticket }: { ticket: Schemas["TicketDetail"] }) {
             )}
             {ticket.task_suggestion && (
               <div className="mt-4 glass rounded-lg px-4 py-3">
-                <h3 className="text-xs font-semibold text-muted">Saran tindakan dari AI</h3>
+                <h3 className="text-xs font-semibold text-muted">Saran untuk petugas</h3>
                 <p className="mt-1 text-sm leading-relaxed">{ticket.task_suggestion}</p>
               </div>
             )}
