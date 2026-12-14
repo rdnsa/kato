@@ -409,6 +409,14 @@ export class Db {
     return this.first<{ name: string; telegram_chat_id: string }>(`SELECT name, telegram_chat_id FROM ${owner} WHERE id = ?`, id);
   }
 
+  /** Sets the phone number of everyone connected on this chat; returns how many were updated. */
+  async setPhoneByChat(chatId: string, phone: string) {
+    const results = await this.d1.batch(
+      ["staff", "supervisors"].map((t) => this.d1.prepare(`UPDATE ${t} SET whatsapp = ? WHERE telegram_chat_id = ?`).bind(phone, chatId)),
+    );
+    return results.reduce((n, r) => n + (r.meta.changes ?? 0), 0);
+  }
+
   async unlinkTelegram(owner: TelegramOwner, id: string) {
     await this.run(`UPDATE ${owner} SET telegram_chat_id = NULL WHERE id = ?`, id);
   }

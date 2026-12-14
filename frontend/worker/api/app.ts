@@ -54,7 +54,7 @@ import {
   validateToilet,
 } from "./domain";
 import type { Env } from "./env";
-import { analyzeReport, sendEmail, Telegram, type TelegramUpdate } from "./integrations";
+import { analyzeReport, sendEmail, SHARE_PHONE_LABEL, Telegram, type TelegramUpdate } from "./integrations";
 import { checkJpeg } from "./jpeg";
 import { type Cell, workbook } from "./xlsx";
 
@@ -663,9 +663,30 @@ export class App {
     let text: string;
     if (!person) text = "Ini bot Kato Report. Untuk menerima pesan, buka link Telegram pribadi Anda dari supervisor.";
     else if (person.telegram_chat_id !== chatId) text = `Link ${person.name} sudah terhubung ke akun Telegram lain. Minta supervisor memutuskannya dulu.`;
-    else if (link!.owner === "staff") text = `Halo ${person.name}, Telegram Anda sudah terhubung. Tugas kebersihan akan dikirim ke chat ini.`;
-    else text = `Halo ${person.name}, Telegram Anda sudah terhubung. Tiket yang perlu keputusan supervisor akan dikirim ke chat ini.`;
+    else {
+      const what = link!.owner === "staff" ? "Tugas kebersihan" : "Tiket yang perlu keputusan supervisor";
+      return this.telegram.phoneKeyboard(
+        chatId,
+        `Halo ${person.name}, Telegram Anda sudah terhubung. ${what} akan dikirim ke chat ini.\n\nTekan *${SHARE_PHONE_LABEL}* di bawah agar nomor HP Anda di Kato Report sama dengan nomor Telegram ini.`,
+        true,
+      );
+    }
     await this.message(chatId, text);
+  }
+
+  /** The connected person shared their own Telegram number: it replaces the phone number on file. */
+  async saveTelegramPhone(chatId: string, phone: string) {
+    let number: string;
+    try {
+      number = parsePhone(phone);
+    } catch {
+      return this.telegram.phoneKeyboard(chatId, "Nomor ini tidak dapat dipakai. Nomor HP Anda di Kato Report tidak diubah.", false);
+    }
+    const updated = await this.db.setPhoneByChat(chatId, number);
+    const text = updated
+      ? `Nomor HP Anda di Kato Report sekarang +${number}.`
+      : "Telegram ini belum terhubung ke Kato Report. Buka link pribadi dari supervisor dulu.";
+    return this.telegram.phoneKeyboard(chatId, text, false);
   }
 
   /** Applies a button tap. The prompt is looked up by chat, so only its recipient can answer it. */

@@ -246,7 +246,9 @@ const routes: [string, RegExp, Handler][] = [
       const update = parseTelegramUpdate(await request.text());
       if (!update) return noContent();
       try {
-        await (update.type === "start" ? app.connectTelegram(update.chatId, update.payload) : app.handleTap(update));
+        if (update.type === "start") await app.connectTelegram(update.chatId, update.payload);
+        else if (update.type === "contact") await app.saveTelegramPhone(update.chatId, update.phone);
+        else await app.handleTap(update);
         return noContent();
       } catch (e) {
         // Telegram retries the delivery.

@@ -56,12 +56,12 @@ interface Sent {
   id: number;
   chat_id: string;
   text: string;
-  reply_markup?: { inline_keyboard: { text: string; callback_data: string }[][] };
+  reply_markup?: { inline_keyboard?: { text: string; callback_data: string }[][]; keyboard?: { text: string; request_contact?: boolean }[][] };
 }
 const sent: Sent[] = [];
 const blocked = new Set<string>();
 const messages = (from = 0) => sent.slice(from).filter((m) => m.method === "sendMessage");
-const buttons = (m: Sent) => m.reply_markup?.inline_keyboard.flat().map((b) => b.text) ?? [];
+const buttons = (m: Sent) => m.reply_markup?.inline_keyboard?.flat().map((b) => b.text) ?? [];
 
 const hook = (update: unknown, secret = "hook-secret") =>
   call("POST", "/api/v1/webhooks/telegram", { json: update, headers: { "x-telegram-bot-api-secret-token": secret } });
@@ -206,6 +206,18 @@ describe("KATO worker", () => {
 
     expect((await start(111, sri.telegram_link)).status).toBe(204);
     expect(messages().at(-1)).toMatchObject({ chat_id: "111", text: expect.stringContaining("Halo Sri") });
+    expect(messages().at(-1)!.reply_markup?.keyboard?.[0]?.[0]).toMatchObject({ request_contact: true });
+
+    // A forwarded contact is someone else's number and is ignored; the sender's own card replaces the number.
+    const contact = (phone: string, owner: number) =>
+      hook({ message: { message_id: 2, chat: { id: 111, type: "private" }, from: { id: 111 }, contact: { phone_number: phone, user_id: owner } } });
+    const before = sent.length;
+    await contact("+6281111111111", 42);
+    expect(sent.length).toBe(before);
+    await contact("+6281234500001", 111);
+    expect(await env.DB.prepare("SELECT whatsapp FROM staff WHERE name = 'Sri'").first("whatsapp")).toBe("6281234500001");
+    expect(messages().at(-1)).toMatchObject({ chat_id: "111", text: expect.stringContaining("+6281234500001"), reply_markup: { remove_keyboard: true } });
+
     await start(999, sri.telegram_link);
     expect(messages().at(-1)!.text).toContain("akun Telegram lain");
 
