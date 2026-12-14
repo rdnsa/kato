@@ -1,14 +1,14 @@
 /** Health probes and the anonymous reporter API. */
+import { Router, type Request } from "express";
 import { invalid } from "../domain/errors";
+import type { Services } from "./app";
 import { clientIp, readUpload, type Upload, UUID } from "./request";
-import { json } from "./respond";
-import type { Route, Services } from "./router";
 
 /** Reporter upload, keyed by the scanned QR or by a toilet picked from the list. */
-async function report(app: Services, request: Request, target: { qrToken: string } | { toiletId: string }, upload?: Upload) {
-  const form = upload ?? (await readUpload(request));
+async function report(app: Services, req: Request, target: { qrToken: string } | { toiletId: string }, upload?: Upload) {
+  const form = upload ?? (await readUpload(req));
   const clientRequestId = form.text("client_request_id").trim();
-  if (!new RegExp(`^${UUID}$`).test(clientRequestId)) throw invalid("client_request_id", "format tidak valid");
+  if (!UUID.test(clientRequestId)) throw invalid("client_request_id", "format tidak valid");
   const photo = await form.requirePhoto();
   return app.reports.submitReport({
     ...target,
@@ -16,39 +16,40 @@ async function report(app: Services, request: Request, target: { qrToken: string
     photo,
     deviceId: form.text("device_id"),
     clientRequestId: clientRequestId.toLowerCase(),
-    clientIp: clientIp(request),
+    clientIp: clientIp(req),
   });
 }
 
-export const publicRoutes: Route[] = [
-  ["GET", /^\/api\/health$/, async () => new Response("ok")],
-  [
-    "GET",
-    /^\/api\/ready$/,
-    async ({ app }) => {
-      try {
-        await app.ping();
-        return new Response("ready");
-      } catch (e) {
-        console.error(`readiness check failed: ${String(e)}`);
-        return new Response("database unavailable", { status: 503 });
-      }
-    },
-  ],
-  [
-    "GET",
-    /^\/api\/v1\/toilets\/([^/]+)$/,
-    async ({ app, params }) => json(await app.reports.toiletForQr(params[0]!), 200, { "cache-control": "public, max-age=60" }),
-  ],
-  ["GET", /^\/api\/v1\/toilets$/, async ({ app }) => json(await app.reports.publicToilets(), 200, { "cache-control": "public, max-age=60" })],
-  ["POST", /^\/api\/v1\/toilets\/([^/]+)\/reports$/, async ({ app, params, request }) => json(await report(app, request, { qrToken: params[0]! }), 201)],
-  [
-    "POST",
-    /^\/api\/v1\/reports$/,
-    async ({ app, request }) => {
-      const form = await readUpload(request);
-      return json(await report(app, request, { toiletId: form.text("toilet_id").trim() }, form), 201);
-    },
-  ],
-  ["GET", /^\/api\/v1\/reports\/([^/]+)$/, async ({ app, params }) => json(await app.reports.publicTicketStatus(params[0]!))],
-];
+const PUBLIC_CACHE = "public, max-age=60";
+
+export const publicRoutes = Router()
+  .get("/api/health", (_req, res) => {
+    res.type("text/plain").send("ok");
+  })
+  .get("/api/ready", async (_req, res) => {
+    try {
+      await res.locals.app.ping();
+      res.type("text/plain").send("ready");
+    } catch (e) {
+      console.error(`readiness check failed: ${String(e)}`);
+      res.status(503).type("text/plain").send("database unavailable");
+    }
+  })
+  .get("/api/v1/toilets", async (_req, res) => {
+    const body = await res.locals.app.reports.publicToilets();
+    res.set("cache-control", PUBLIC_CACHE).json(body);
+  })
+  .get("/api/v1/toilets/:qr", async (req, res) => {
+    const body = await res.locals.app.reports.toiletForQr(req.params.qr);
+    res.set("cache-control", PUBLIC_CACHE).json(body);
+  })
+  .post("/api/v1/toilets/:qr/reports", async (req, res) => {
+    res.status(201).json(await report(res.locals.app, req, { qrToken: req.params.qr }));
+  })
+  .post("/api/v1/reports", async (req, res) => {
+    const form = await readUpload(req);
+    res.status(201).json(await report(res.locals.app, req, { toiletId: form.text("toilet_id").trim() }, form));
+  })
+  .get("/api/v1/reports/:number", async (req, res) => {
+    res.json(await res.locals.app.reports.publicTicketStatus(req.params.number));
+  });

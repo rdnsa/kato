@@ -30,7 +30,7 @@ flowchart LR
   W --> RS
 ```
 
-One Worker does everything. Requests for the web app are answered from its static assets without running any code (`run_worker_first` covers only `/api/*`). API requests run the router built in `app/src/server/main.ts`. A cron trigger runs the same Worker once a minute for background work. [ADR 7](decisions/0007-cloudflare-only.md) explains why there is no server.
+One Worker does everything. Requests for the web app are answered from its static assets without running any code (`run_worker_first` covers only `/api/*`). API requests go to an Express 5 app (`app/src/server/http/app.ts`) through Cloudflare's Node HTTP bridge ([ADR 9](decisions/0009-express-on-workers.md)). A cron trigger runs the same Worker once a minute for background work. [ADR 7](decisions/0007-cloudflare-only.md) explains why there is no server.
 
 ## Worker layout
 
@@ -43,7 +43,7 @@ Paths are under `app/src/server/`. Each layer imports only from the layers above
 | `domain/` | Ticket state machine, field validation, settings defaults, labels, errors. No I/O |
 | `application/` | Use cases, one file each: report, AI validation, Telegram dispatch and bot, task link, auth, admin, recaps, the job runner. `context.ts` holds what they share |
 | `infrastructure/` | D1 repositories (`database/`: tickets, jobs, places, people, sessions, settings, read models), Gemini, Telegram and Resend clients, crypto, JPEG check, the recap workbook |
-| `http/` | Router, request parsing, session cookie, responses, one route file per audience (public, task, Telegram webhook, admin) |
+| `http/` | The Express app: security headers, error envelope, session guard, request parsing, one router per audience (public, task, Telegram webhook, admin) |
 | `config/env.ts` | Reads the Worker bindings and variables |
 | `main.ts` | Wires everything together; the `fetch` and `scheduled` handlers |
 

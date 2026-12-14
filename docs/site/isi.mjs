@@ -22,7 +22,7 @@ const deployment = () => {
   const line = (d, x, y, s, both) => `<path d="${d}" fill="none" stroke="#333" stroke-width="1.3" marker-end="url(#dep)" ${both ? 'marker-start="url(#dep)"' : ""}/>${t(x, y, s)}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 440" width="1120" role="img" font-family="Inter, sans-serif"><defs><marker id="dep" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#333"/></marker></defs>
 ${node(20, 130, 190, 150, "Perangkat pengguna")}${box(40, 175, 150, 70, "Browser", "(web KATO)")}
-${node(330, 40, 270, 360, "Cloudflare")}${box(355, 175, 220, 70, "Worker kato", "web, API, webhook, cron")}${box(355, 320, 100, 56, "D1", "database")}${box(475, 320, 100, 56, "R2", "foto")}
+${node(330, 40, 270, 360, "Cloudflare")}${box(355, 175, 220, 70, "Worker kato", "web, API Express, webhook, cron")}${box(355, 320, 100, 56, "D1", "database")}${box(475, 320, 100, 56, "R2", "foto")}
 ${node(760, 40, 160, 60, "Google")}${t(840, 84, "Gemini API")}${node(760, 180, 160, 60, "Telegram")}${t(840, 224, "Bot API")}${node(760, 320, 160, 60, "Resend")}${t(840, 364, "Email API")}
 ${node(985, 160, 115, 100, "Ponsel")}${box(995, 193, 95, 54, "Aplikasi", "Telegram")}
 ${line("M190 210H353", 271, 202, "HTTPS", true)}
@@ -356,19 +356,19 @@ ${mm(`stateDiagram-v2
   Duplikat --> [*]
   Selesai --> [*]`, "State machine tiket.")}
 <h3>4.6 Deployment diagram</h3>
-${fig(deployment(), "Deployment diagram. Satu Worker menjalankan seluruh sistem.", true)}`;
+${fig(deployment(), "Deployment diagram. Satu Worker menjalankan seluruh sistem. API-nya aplikasi Express yang berjalan di dalam Worker.", true)}`;
 
 const teknis = () => `
 <h3>5.1 Teknologi</h3>
 ${table(["Bagian", "Teknologi", "Kegunaan"], [
   ["Bahasa", "TypeScript 7", "Frontend dan backend"], ["Frontend", "React 19, Vite 8, Tailwind CSS 4", "Antarmuka web"], ["Navigasi dan data", "TanStack Router, TanStack Query", "Halaman dan pengambilan data"],
-  ["QR dan luring", "jsQR, uqr, idb-keyval", "Memindai QR, membuat QR, menyimpan laporan di ponsel"], ["Backend", "Cloudflare Workers dan Cron Triggers", "API, webhook, dan pekerjaan terjadwal"], ["Data", "Cloudflare D1 dan R2", "Database SQLite dan penyimpanan foto"],
+  ["QR dan luring", "jsQR, uqr, idb-keyval", "Memindai QR, membuat QR, menyimpan laporan di ponsel"], ["Backend", "Express 5 di Cloudflare Workers, Cron Triggers", "API, webhook, dan pekerjaan terjadwal"], ["Data", "Cloudflare D1 dan R2", "Database SQLite dan penyimpanan foto"],
   ["AI", "Google Gemini (gemini-3.5-flash-lite, cadangan gemini-3.5-flash)", "Validasi laporan dan saran tugas"], ["Pesan", "Telegram Bot API", "Tugas dan eskalasi"], ["Email", "Resend", "Rekap bulanan"], ["Pengujian", "Vitest dan Wrangler", "Tes otomatis dan rilis"],
 ])}
 <h3>5.2 Struktur kode</h3>
 ${table(["Lokasi", "Isi"], [
   ["<code>app/src/web/routes</code>", "Halaman web"], ["<code>app/src/web/features</code>", "Formulir laporan (report) dan halaman supervisor (admin)"], ["<code>app/src/web/components/ui</code>", "Komponen tampilan bersama: tombol, isian, panel"],
-  ["<code>app/src/server/domain</code>", "Aturan status tiket dan validasi data, tanpa akses database"], ["<code>app/src/server/application</code>", "Alur bisnis: laporan, pemeriksaan AI, penugasan, rekap, akun"], ["<code>app/src/server/infrastructure</code>", "Database D1, Gemini, Telegram, dan Resend"], ["<code>app/src/server/http</code>", "Rute API, sesi, dan webhook Telegram"], ["<code>app/src/server/main.ts</code>", "Merangkai semuanya, termasuk cron"],
+  ["<code>app/src/server/domain</code>", "Aturan status tiket dan validasi data, tanpa akses database"], ["<code>app/src/server/application</code>", "Alur bisnis: laporan, pemeriksaan AI, penugasan, rekap, akun"], ["<code>app/src/server/infrastructure</code>", "Database D1, Gemini, Telegram, dan Resend"], ["<code>app/src/server/http</code>", "Aplikasi Express: rute API, sesi, dan webhook Telegram"], ["<code>app/src/server/main.ts</code>", "Merangkai semuanya, termasuk cron"],
   ["<code>app/database</code>", "Skema database (migrations) dan data awal kampus (seeds)"], ["<code>docs</code>", "Arsitektur, panduan rilis, catatan keputusan, dan dokumen ini (tampil di /docs)"],
 ])}
 <h3>5.3 Rancangan database</h3>
@@ -497,7 +497,7 @@ const uji = () => `
 <h3>7.1 Ringkasan hasil</h3>
 ${table(["Jenis pengujian", "Cakupan", "Hasil per 14 Desember 2026"], [["Tes unit", "14 kasus: aturan, keamanan, format, antrean luring", "14 lulus"], ["Tes integrasi API", "23 kasus lewat API dengan database lokal. Gemini, Telegram, dan Resend disimulasikan", "23 lulus"], ["Uji coba di sistem yang berjalan", "10 pemeriksaan", "9 lulus, 1 gagal (email rekap ke alamat lain)"], ["Uji penerimaan pengguna (UAT)", "12 skenario disiapkan", "Belum dilakukan"], ["Uji beban, keamanan independen, dan banyak perangkat", "Belum disiapkan", "Belum dilakukan"]])}
 <h3>7.2 Lingkungan dan cara menjalankan</h3>
-${p("Tes otomatis memakai Vitest. Tes integrasi menjalankan Worker dengan D1 dan R2 lokal. Jalankan <code>npm test</code> dari folder <code>app</code>. Langkah, data uji, dan hasil setiap skenario ada di bab 8.")}
+${p("Tes otomatis memakai Vitest. Tes integrasi menjalankan Worker dengan D1 dan R2 lokal; API Express-nya dilayani server Node lokal sebagai pengganti jembatan Cloudflare. Jalankan <code>npm test</code> dari folder <code>app</code>. Langkah, data uji, dan hasil setiap skenario ada di bab 8.")}
 <h3>7.3 Tes unit</h3>
 ${table(["ID", "Yang diuji", "Terkait", "Hasil"], [
   ["TU-01", "Membaca token dari tautan QR", "BR-01", L], ["TU-02", "Menolak QR yang bukan tautan laporan", "BR-02", L], ["TU-03", "Format nomor HP Indonesia", "BR-29", L], ["TU-04", "Menyimpan laporan saat jaringan putus", "BR-32", L], ["TU-05", "Tidak mengantrekan laporan yang ditolak server", "BR-32", L], ["TU-06", "Mengirim antrean berurutan dan berhenti saat jaringan putus lagi", "BR-32", L],

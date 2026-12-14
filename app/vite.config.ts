@@ -27,5 +27,7 @@ export default defineConfig({
   },
   test: {
     include: ["src/**/*.test.ts"],
+    // Tests run in Node, where the Worker's `cloudflare:node` bridge does not exist.
+    alias: { "cloudflare:node": `${import.meta.dirname}/src/server/testing/cloudflare-node.ts` },
   },
 });

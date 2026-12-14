@@ -14,7 +14,7 @@ Product context lives in [docs/product.md](docs/product.md), the visual system i
 |---|---|
 | `app/` | The deployable: one Cloudflare Worker that serves the web app, runs the API (`/api/*`) and the per-minute cron |
 | `app/src/web/` | React 19 + Vite 8 + TanStack Router/Query + Tailwind v4 web app, grouped by feature |
-| `app/src/server/` | The Worker, in layers: `domain`, `application`, `infrastructure`, `http` |
+| `app/src/server/` | The Worker, in layers: `domain`, `application`, `infrastructure`, `http` (Express) |
 | `app/src/shared/` | The API contract both sides compile against |
 | `app/database/` | D1 migrations and seed data (campus areas, toilets, staff) |
 | `docs/` | [Architecture](docs/architecture.md), [deployment](docs/deployment.md), [decisions](docs/decisions/), the user guide site (`docs/site/`) |
@@ -45,7 +45,7 @@ Without a Telegram bot and Resend key, tasks escalate to the dashboard and e-mai
 cd app && npx vite build && npx tsc -b && npx vitest run
 ```
 
-`npx vite build` regenerates `src/web/routeTree.gen.ts`, which the type check needs. The Worker tests in `src/server/main.test.ts` run the API end to end against local D1 and R2, with Gemini and Telegram stubbed.
+`npx vite build` regenerates `src/web/routeTree.gen.ts`, which the type check needs. The Worker tests in `src/server/main.test.ts` run the Express API end to end against local D1 and R2, with Gemini and Telegram stubbed. In Node, `src/server/testing/cloudflare-node.ts` stands in for Cloudflare's Node HTTP bridge.
 
 CI (`.github/workflows/ci.yml`) runs the same checks and deploys on `v*` tags.
 

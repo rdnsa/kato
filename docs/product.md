@@ -29,7 +29,7 @@ One QR per toilet fills the location in without typing; reporters who cannot sca
 
 ## Capabilities and Constraints
 
-- One Cloudflare Worker (API, cron, React app) with D1 and R2; Telegram bot for tasks, Resend for the monthly e-mail. No server.
+- One Cloudflare Worker (Express API, cron, React app) with D1 and R2; Telegram bot for tasks, Resend for the monthly e-mail. No server.
 - Gemini validates the photo and description; categories and a task suggestion come from it. It blocks only black, unrecognisable or clearly non-toilet photos; when it keeps failing the report goes through without it.
 - Areas are one per building floor ("Gedung A – Isola Lt. 2"); a staff member can hold any mix of buildings and floors.
 - UI copy is Indonesian; source code is English.

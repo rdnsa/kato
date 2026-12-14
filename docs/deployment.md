@@ -42,6 +42,8 @@ npx wrangler secret put SUPERVISOR_SIGNUP_CODE   # a one-off code for the first 
 
 `APP_SECRET` signs every staff task link. Changing it later invalidates links already sent. The Telegram and Resend secrets come in steps 6 and 7.
 
+Keep `"compatibility_flags": ["nodejs_compat"]` in `wrangler.jsonc`: the API is an Express app and runs on Cloudflare's Node compatibility layer ([ADR 9](decisions/0009-express-on-workers.md)).
+
 Plain settings (`PUBLIC_BASE_URL`, `GEMINI_MODEL`, `TELEGRAM_BOT_USERNAME`) are `vars` in `wrangler.jsonc`. `PUBLIC_BASE_URL` goes into Telegram links and QR codes, so it must be the address people open.
 
 ## 3. Deploy

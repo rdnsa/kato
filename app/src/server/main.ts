@@ -1,8 +1,10 @@
 /**
  * One Worker serves the SPA and the KATO API. Static assets never reach this code (see
- * `run_worker_first` in wrangler.jsonc); `/api/*` requests are routed below, and the cron trigger
- * drains the job queue and schedules the monthly recap.
+ * `run_worker_first` in wrangler.jsonc); `/api/*` requests go to the Express app in `http/app.ts`
+ * through Cloudflare's Node HTTP bridge, and the cron trigger drains the job queue and schedules
+ * the monthly recap.
  */
+import { handleAsNodeRequest } from "cloudflare:node";
 import { Admin } from "./application/admin";
 import { AiValidation } from "./application/ai-validation";
 import { Auth } from "./application/auth";
@@ -14,14 +16,8 @@ import { Reports } from "./application/reports";
 import { Tasks } from "./application/tasks";
 import { TelegramBot } from "./application/telegram-bot";
 import type { Env } from "./config/env";
-import { adminRoutes } from "./http/admin-routes";
-import { publicRoutes } from "./http/public-routes";
-import { handleApi, type Services } from "./http/router";
-import { taskRoutes } from "./http/task-routes";
-import { telegramRoutes } from "./http/telegram-webhook";
+import { createApi, type Services } from "./http/app";
 import { Db } from "./infrastructure/database/db";
-
-const routes = [...publicRoutes, ...taskRoutes, ...telegramRoutes, ...adminRoutes];
 
 function services(env: Env) {
   const db = new Db(env.DB);
@@ -42,11 +38,26 @@ function services(env: Env) {
   return { ctx, app };
 }
 
+/** The Express server, started on the first API request; the port is virtual inside the Worker. */
+let apiPort: Promise<number> | undefined;
+
+function startApi(env: Env) {
+  return (apiPort ??= new Promise((resolve, reject) => {
+    const server = createApi(env, (e) => services(e).app).listen(0);
+    const ready = () => resolve((server.address() as { port: number }).port);
+    if (server.listening) ready();
+    else server.once("listening", ready).once("error", reject);
+  }));
+}
+
 export default {
-  fetch(request, env, ctx) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
-    return handleApi(routes, request, env, services(env).app, ctx);
+    const response = await handleAsNodeRequest(await startApi(env), request);
+    // Writes enqueue jobs (AI validation, Telegram); start them now instead of waiting for the cron.
+    if (request.method !== "GET") ctx.waitUntil(services(env).app.jobs.drain(3, 25_000).catch((e) => console.error("job drain failed:", e)));
+    return response;
   },
 
   async scheduled(controller, env) {

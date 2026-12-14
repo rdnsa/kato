@@ -1,15 +1,19 @@
 /** The staff task link; the token in the path is the only credential (BR-07). */
+import { Router } from "express";
 import { readUpload } from "./request";
-import { jpeg, json } from "./respond";
-import type { Route } from "./router";
+import { sendJpeg } from "./respond";
 
-export const taskRoutes: Route[] = [
-  ["GET", /^\/api\/v1\/tasks\/([^/]+)$/, async ({ app, params }) => json(await app.tasks.task(params[0]!))],
-  ["POST", /^\/api\/v1\/tasks\/([^/]+)\/accept$/, async ({ app, params }) => json(await app.tasks.acceptTask(params[0]!))],
-  [
-    "POST",
-    /^\/api\/v1\/tasks\/([^/]+)\/proof$/,
-    async ({ app, params, request }) => json(await app.tasks.completeTask(params[0]!, await (await readUpload(request)).requirePhoto())),
-  ],
-  ["GET", /^\/api\/v1\/tasks\/([^/]+)\/photo$/, async ({ app, params }) => jpeg(await app.tasks.taskReportPhoto(params[0]!))],
-];
+export const taskRoutes = Router()
+  .get("/api/v1/tasks/:token", async (req, res) => {
+    res.json(await res.locals.app.tasks.task(req.params.token));
+  })
+  .post("/api/v1/tasks/:token/accept", async (req, res) => {
+    res.json(await res.locals.app.tasks.acceptTask(req.params.token));
+  })
+  .post("/api/v1/tasks/:token/proof", async (req, res) => {
+    const photo = await (await readUpload(req)).requirePhoto();
+    res.json(await res.locals.app.tasks.completeTask(req.params.token, photo));
+  })
+  .get("/api/v1/tasks/:token/photo", async (req, res) => {
+    sendJpeg(res, await res.locals.app.tasks.taskReportPhoto(req.params.token));
+  });

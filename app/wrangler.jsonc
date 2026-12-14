@@ -5,6 +5,8 @@
   "account_id": "2b672ad4e8f27a584bd22e9ec749e326",
   "main": "src/server/main.ts",
   "compatibility_date": "2026-11-01",
+  // Express runs on the Node HTTP bridge (`cloudflare:node`).
+  "compatibility_flags": ["nodejs_compat"],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",

@@ -1,12 +1,11 @@
 /** The supervisor session cookie and the guard for admin routes. */
+import type { RequestHandler } from "express";
 import { AppError } from "../domain/errors";
-import type { Context, Handler } from "./router";
 
 const SESSION_COOKIE = "kato_session";
 
-const sessionToken = (request: Request) =>
-  request.headers
-    .get("cookie")
+const sessionToken = (cookieHeader: string | undefined) =>
+  cookieHeader
     ?.split(";")
     .map((c) => c.trim())
     .find((c) => c.startsWith(`${SESSION_COOKIE}=`))
@@ -17,14 +16,10 @@ export const sessionCookie = (token: string) => `${SESSION_COOKIE}=${token}; Pat
 
 export const expiredSessionCookie = `${SESSION_COOKIE}=; Path=/api; Max-Age=0`;
 
-async function currentSupervisor(c: Context) {
-  const token = sessionToken(c.request);
+/** Admin routes: what follows runs only for a logged-in supervisor, available as `res.locals.supervisor`. */
+export const requireSupervisor: RequestHandler = async (req, res, next) => {
+  const token = sessionToken(req.get("cookie"));
   if (!token) throw new AppError({ kind: "unauthorized" });
-  return { token, profile: await c.app.auth.authenticate(token) };
-}
-
-/** Admin routes: the handler runs only for a logged-in supervisor. */
-export const admin =
-  (handler: (c: Context, me: Awaited<ReturnType<typeof currentSupervisor>>) => Promise<Response>): Handler =>
-  async (c) =>
-    handler(c, await currentSupervisor(c));
+  res.locals.supervisor = { token, profile: await res.locals.app.auth.authenticate(token) };
+  next();
+};
