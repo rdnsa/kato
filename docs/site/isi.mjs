@@ -54,13 +54,13 @@ ${table(["Peran", "Kebutuhan", "Cara memakai KATO"], [
 <div class="two"><div><h4>Termasuk</h4>${ul("Pelaporan lewat QR atau pilihan lokasi manual", "Validasi dan saran tugas oleh AI", "Penugasan, konfirmasi, dan eskalasi lewat Telegram", "Foto bukti dari kamera", "Dashboard, rekap harian, mingguan, bulanan, dan Excel", "Rekap bulanan lewat email", "Pengelolaan petugas, area, toilet, QR, dan aturan")}</div>
 <div><h4>Tidak termasuk</h4>${ul("Jadwal kerja, shift, dan presensi petugas", "Checklist pembersihan rutin", "Pengadaan perlengkapan dan perbaikan fisik", "Integrasi dengan aplikasi kampus lain", "Pemeringkatan prioritas laporan oleh AI", "Perubahan status tiket secara manual oleh supervisor")}</div></div>
 <h3>1.6 Kebutuhan fungsional</h3>
-${p("Nomor FR mengikuti proposal Kelompok 5. Kolom status menunjukkan kondisi sistem per 10 Desember 2026.")}
+${p("Nomor FR mengikuti proposal Kelompok 5. Kolom status menunjukkan kondisi sistem per 14 Desember 2026.")}
 ${table(["ID", "Kebutuhan", "Prioritas", "Status", "Catatan"], [
   ["FR-01", "Memindai QR membuka formulir dengan lokasi terisi, tanpa login", "Must", "Terpenuhi", "Lokasi juga dapat dipilih manual"],
   ["FR-02", "Formulir mewajibkan foto dan deskripsi minimal 15 karakter", "Must", "Terpenuhi", "Batas karakter dapat diatur"],
   ["FR-03", "Membuat tiket bernomor unik setelah formulir dikirim", "Must", "Terpenuhi", "Format KTO-000001"],
-  ["FR-04", "AI memeriksa duplikasi dan kesesuaian isi", "Should", "Terpenuhi", "Google Gemini"],
-  ["FR-05", "AI membuat saran tugas", "Should", "Terpenuhi", "Maksimal 160 karakter"],
+  ["FR-04", "AI memeriksa duplikasi dan kesesuaian isi", "Should", "Terpenuhi", "Google Gemini. Foto ditolak hanya jika hitam, tidak dapat dikenali, atau jelas bukan toilet"],
+  ["FR-05", "AI membuat saran tugas", "Should", "Terpenuhi", "Dua kalimat, maksimal 220 karakter: yang terlihat di foto, lalu yang perlu dikerjakan. Tampil di pesan tugas dan kartu tiket dashboard"],
   ["FR-06", "Mengirim tugas ke petugas area dengan tombol Saya Kerjakan", "Must", "Berubah", "Telegram menggantikan WhatsApp"],
   ["FR-07", "Batas respons 10 menit, lalu diteruskan ke supervisor", "Must", "Terpenuhi", "Petugas juga dapat menekan Tidak Bisa"],
   ["FR-08", "Supervisor meneruskan tugas ke petugas yang sama atau pengganti", "Must", "Terpenuhi", "Dari tombol Telegram atau dashboard"],
@@ -95,7 +95,7 @@ ${table(["ID", "Aturan", "Status", "Penerapan"], [
   ["BR-08", "Laporan wajib punya lokasi, foto, dan 15 karakter", "Terpenuhi", "Diperiksa di ponsel dan di server"],
   ["BR-09", "Foto laporan harus layak dan dari kamera", "Sebagian", "JPEG, sisi terpendek minimal 320 piksel, maksimal 15 MB. Lihat catatan kamera di 1.10"],
   ["BR-10", "Nomor tiket unik dan waktu dari server", "Terpenuhi", "Penghitung di database"],
-  ["BR-11", "Semua laporan divalidasi AI sebelum ke petugas", "Terpenuhi", "Jika AI gagal terus, supervisor yang memutuskan"],
+  ["BR-11", "Semua laporan divalidasi AI sebelum ke petugas", "Terpenuhi", "Jika AI gagal 3 kali, laporan diterima tanpa saran AI dan tetap dikirim ke petugas"],
   ["BR-12", "Laporan duplikat ditautkan ke tiket induk", "Terpenuhi", "Tidak mengirim pesan baru"],
   ["BR-13", "Laporan tidak sesuai ditolak dengan alasan", "Terpenuhi", "Tetap tersimpan"],
   ["BR-14", "Saran AI bukan kewajiban dan tidak mengubah status", "Terpenuhi", "Ditampilkan sebagai saran"],
@@ -197,7 +197,7 @@ ${p("UC-09 (membuka halaman foto bukti) sudah termasuk dalam UC-10, dan UC-14 (m
 ${table(["Bagian", "Isi"], [
   ["Aktor", "Pelapor"], ["Kondisi awal", "QR toilet aktif, atau toilet ada di daftar lokasi"],
   ["Alur utama", "1. Pelapor memindai QR. 2. Sistem menampilkan formulir dengan lokasi terisi. 3. Pelapor menulis keluhan dan mengambil foto. 4. Pelapor menekan Kirim laporan. 5. Sistem memberi nomor tiket. 6. AI memvalidasi, lalu tugas dikirim ke petugas."],
-  ["Alur lain", "Lokasi dipilih manual. Tanpa koneksi, laporan disimpan di ponsel dan dikirim saat koneksi pulih. Laporan tidak sesuai ditolak dengan alasan. Laporan yang sama ditautkan ke tiket induk."],
+  ["Alur lain", "Lokasi dipilih manual. Tanpa koneksi, laporan disimpan di ponsel dan dikirim saat koneksi pulih. Foto yang terlalu gelap tidak dapat dikirim dari kamera. Laporan tidak sesuai ditolak dengan alasan. Laporan yang sama ditautkan ke tiket induk. Jika AI gagal 3 kali, laporan diterima tanpa saran AI."],
   ["Kondisi akhir", "Tiket tersimpan dengan status yang dapat dipantau pelapor"],
 ])}
 <h4>Skenario UC-06: Menerima atau menolak tugas</h4>
@@ -347,7 +347,7 @@ ${mm(`stateDiagram-v2
   Divalidasi --> Ditolak: tidak sesuai
   Divalidasi --> Duplikat: sama dengan tiket aktif
   Divalidasi --> Menunggu_Petugas: valid
-  Divalidasi --> Dieskalasi: AI gagal atau tidak ada petugas
+  Divalidasi --> Dieskalasi: tidak ada petugas terhubung
   Menunggu_Petugas --> Dikerjakan: Saya Kerjakan
   Menunggu_Petugas --> Dieskalasi: ditolak, lewat waktu, atau pesan gagal
   Dieskalasi --> Menunggu_Petugas: ditugaskan ulang
@@ -363,7 +363,7 @@ const teknis = () => `
 ${table(["Bagian", "Teknologi", "Kegunaan"], [
   ["Bahasa", "TypeScript 7", "Frontend dan backend"], ["Frontend", "React 19, Vite 8, Tailwind CSS 4", "Antarmuka web"], ["Navigasi dan data", "TanStack Router, TanStack Query", "Halaman dan pengambilan data"],
   ["QR dan luring", "jsQR, uqr, idb-keyval", "Memindai QR, membuat QR, menyimpan laporan di ponsel"], ["Backend", "Cloudflare Workers dan Cron Triggers", "API, webhook, dan pekerjaan terjadwal"], ["Data", "Cloudflare D1 dan R2", "Database SQLite dan penyimpanan foto"],
-  ["AI", "Google Gemini (gemini-3.5-flash)", "Validasi laporan dan saran tugas"], ["Pesan", "Telegram Bot API", "Tugas dan eskalasi"], ["Email", "Resend", "Rekap bulanan"], ["Pengujian", "Vitest dan Wrangler", "Tes otomatis dan rilis"],
+  ["AI", "Google Gemini (gemini-3.5-flash-lite, cadangan gemini-3.5-flash)", "Validasi laporan dan saran tugas"], ["Pesan", "Telegram Bot API", "Tugas dan eskalasi"], ["Email", "Resend", "Rekap bulanan"], ["Pengujian", "Vitest dan Wrangler", "Tes otomatis dan rilis"],
 ])}
 <h3>5.2 Struktur kode</h3>
 ${table(["Lokasi", "Isi"], [
@@ -462,40 +462,40 @@ ${table(["Gejala", "Kemungkinan penyebab", "Tindakan"], [
   ["Petugas tidak menerima tugas", "Telegram belum terhubung, petugas nonaktif, atau areanya berbeda", "Periksa Manajemen, bagian Petugas, lalu kirim ulang link"],
   ["Supervisor tidak menerima eskalasi", "Telegram supervisor belum terhubung", "Hubungkan dari Manajemen, bagian Pengaturan. Pesan lama tidak dikirim ulang, jadi tangani tiketnya dari dashboard"],
   ["Email rekap gagal dengan kode 403", "Alamat tujuan bukan pemilik akun Resend", "Samakan emailnya, atau verifikasi domain di Resend"],
-  ["Semua laporan dieskalasi karena AI", "Kunci Gemini salah atau kuotanya habis", "Periksa log, lalu perbarui GEMINI_API_KEYS"],
+  ["Laporan masuk tanpa saran AI", "Kunci Gemini salah atau kuotanya habis", "Periksa log, lalu perbarui GEMINI_API_KEYS"],
   ["wrangler: Required Worker name missing", "Perintah dijalankan di folder yang salah", "Jalankan dari folder app"],
 ])}`;
 
 const panduan = () => `
-${p("Alamat KATO: <code>https://kato.yvrtz.workers.dev</code>. Gambar di bab ini memakai data contoh.")}
+${p("Alamat KATO: <code>https://kato.yvrtz.workers.dev</code>. Gambar di bab ini memakai data contoh. Foto pada kartu tiket: Acabashi, Wikimedia Commons, CC BY-SA 4.0.")}
 <h3>6.1 Untuk pelapor</h3>
-${ol("Pindai QR di pintu toilet dengan kamera ponsel. Tanpa QR, buka alamat KATO, tekan <b>Laporkan keluhan</b>, lalu <b>Pilih lokasi manual</b>.", "Periksa lokasinya, lalu tulis masalah yang Anda lihat, minimal 15 karakter. Pilihan <b>Laporan cepat</b> dapat mengisinya untuk Anda.", "Ambil foto yang terang dan memperlihatkan area toilet. Izinkan kamera jika diminta.", "Tekan <b>Kirim laporan</b>. Simpan halaman yang muncul untuk memantau nomor laporan Anda.")}
+${ol("Pindai QR di pintu toilet dengan kamera ponsel. Tanpa QR, buka alamat KATO, tekan <b>Laporkan keluhan</b>, lalu <b>Pilih lokasi manual</b>.", "Periksa lokasinya, lalu tulis masalah yang Anda lihat, minimal 15 karakter. Pilihan <b>Laporan cepat</b> dapat mengisinya untuk Anda.", "Ambil foto yang terang dan memperlihatkan area toilet. Izinkan kamera jika diminta. Foto yang terlalu gelap tidak dapat dipakai: nyalakan lampu atau senter, lalu foto ulang.", "Tekan <b>Kirim laporan</b>. Simpan halaman yang muncul untuk memantau nomor laporan Anda.")}
 <div class="shots">${shot("beranda", "Halaman awal")}${shot("lapor", "Memilih cara menentukan lokasi")}${shot("formulir", "Formulir dengan lokasi terisi")}${shot("status", "Halaman status laporan")}</div>
 ${table(["Status", "Artinya"], [["Divalidasi", "Laporan sedang diperiksa"], ["Ditolak", "Foto atau keluhan tidak sesuai. Baca alasannya, lalu kirim laporan baru"], ["Duplikat", "Masalah yang sama sudah dilaporkan. Buka nomor tiket yang ditampilkan"], ["Menunggu Petugas", "Tugas sudah diberikan ke petugas"], ["Dieskalasi", "Supervisor sedang menunjuk petugas"], ["Dikerjakan", "Petugas sedang menangani"], ["Selesai", "Petugas sudah mengirim foto bukti"]])}
 <h3>6.2 Untuk petugas</h3>
 <h4>Sekali di awal</h4>
-${ol("Pasang Telegram di ponsel.", "Buka link pribadi yang dikirim supervisor. Jangan bagikan link itu.", "Tekan <b>Start</b>. Bot akan memberi tahu bahwa Anda sudah terhubung.")}
+${ol("Pasang Telegram di ponsel.", "Buka link pribadi yang dikirim supervisor. Jangan bagikan link itu.", "Tekan <b>Start</b>. Bot akan memberi tahu bahwa Anda sudah terhubung.", "Tekan tombol <b>Bagikan nomor HP</b> yang muncul di bawah chat, lalu setujui. Nomor HP Anda di KATO diganti dengan nomor Telegram tersebut. Hanya nomor milik akun Telegram Anda sendiri yang diterima.")}
 <h4>Saat ada tugas</h4>
-${ol("Baca lokasi, masalah, dan saran tugas di pesan bot.", "Tekan <b>Saya Kerjakan</b> dalam 10 menit. Jika berhalangan, tekan <b>Tidak Bisa</b> agar supervisor menunjuk orang lain.", "Bersihkan toilet, lalu buka link yang dikirim bot.", "Tekan <b>Ambil foto bukti</b> dan foto dari sudut yang mirip foto pelapor.", "Tekan <b>Foto ulang</b> jika kurang jelas, atau <b>Kirim foto</b> jika sudah baik. Tugas selesai saat muncul tulisan <b>Laporan terselesaikan</b>.")}
+${ol("Baca lokasi, masalah, dan saran tugas di pesan bot. Saran tugas dibuat AI dari foto dan keluhan pelapor, jadi tetap periksa kondisi toilet.", "Tekan <b>Saya Kerjakan</b> dalam 10 menit. Jika berhalangan, tekan <b>Tidak Bisa</b> agar supervisor menunjuk orang lain.", "Bersihkan toilet, lalu buka link yang dikirim bot.", "Tekan <b>Ambil foto bukti</b> dan foto dari sudut yang mirip foto pelapor.", "Tekan <b>Foto ulang</b> jika kurang jelas, atau <b>Kirim foto</b> jika sudah baik. Tugas selesai saat muncul tulisan <b>Laporan terselesaikan</b>.")}
 ${p("Jika pengiriman foto gagal karena sinyal, jangan tutup halaman. Cari sinyal, lalu tekan <b>Kirim foto</b> lagi.")}
 <h3>6.3 Untuk supervisor</h3>
 <h4>Persiapan</h4>
-${ol("Daftar dengan kode pendaftaran dari administrator, lalu masuk lewat <b>Masuk manajemen</b>.", "Buka <b>Manajemen</b>, bagian <b>Pengaturan</b>, tekan <b>Hubungkan Telegram</b>, lalu tekan Start.", "Di bagian <b>Area</b>, <b>Toilet & QR</b>, dan <b>Petugas</b>, pastikan datanya benar.", "Cetak QR dan tempel di pintu toilet yang sesuai.", "Untuk setiap petugas, tekan <b>Salin link</b> dan kirim link itu hanya ke petugas tersebut.")}
+${ol("Daftar dengan kode pendaftaran dari administrator, lalu masuk lewat <b>Masuk manajemen</b>.", "Buka <b>Manajemen</b>, bagian <b>Pengaturan</b>, tekan <b>Hubungkan Telegram</b>, lalu tekan Start.", "Di bagian <b>Area</b>, <b>Toilet & QR</b>, dan <b>Petugas</b>, pastikan datanya benar. Area dibagi per lantai, misalnya Gedung A – Isola Lt. 2. Saat menambah atau mengubah petugas, pilih lantainya per gedung, atau tekan <b>Semua lantai</b>. Satu petugas boleh memegang beberapa gedung dan lantai.", "Cetak QR dan tempel di pintu toilet yang sesuai.", "Untuk setiap petugas, tekan <b>Salin link</b> dan kirim link itu hanya ke petugas tersebut.")}
 <h4>Pekerjaan sehari-hari</h4>
 ${table(["Keperluan", "Langkah"], [
-  ["Menangani eskalasi", "Tekan nama petugas di pesan Telegram. Atau buka tiket di bagian Perlu keputusan, pilih petugas, lalu tugaskan ulang"], ["Mencari laporan", "Dashboard, bagian Keluhan. Saring menurut status, gedung, atau tanggal"], ["Melihat kinerja petugas", "Dashboard, bagian Kinerja petugas"], ["Membuat rekap", "Rekap, pilih Harian, Mingguan, atau Bulanan, tentukan tanggal, lalu tekan Unduh Excel"],
-  ["Petugas berhenti atau cuti", "Manajemen, bagian Petugas, tekan Nonaktifkan"], ["Petugas ganti akun Telegram", "Tekan Putuskan, lalu kirim link lagi"], ["QR rusak atau disalahgunakan", "QR rusak: Cetak QR. Disalahgunakan: Ganti QR, lalu ganti stikernya karena QR lama langsung mati"], ["Mengubah batas waktu atau isi pesan", "Manajemen, bagian Pengaturan"],
+  ["Menangani eskalasi", "Tekan nama petugas di pesan Telegram. Atau buka tiket di bagian Perlu keputusan, lihat foto dan saran untuk petugas, pilih petugas, lalu tugaskan ulang"], ["Mencari laporan", "Dashboard, bagian Keluhan. Saring menurut status, gedung, atau tanggal"], ["Melihat kinerja petugas", "Dashboard, bagian Kinerja petugas"], ["Membuat rekap", "Rekap, pilih Harian, Mingguan, atau Bulanan, tentukan tanggal, lalu tekan Unduh Excel"],
+  ["Petugas berhenti atau cuti", "Manajemen, bagian Petugas, tekan Nonaktifkan"], ["Petugas ganti akun Telegram atau nomor", "Tekan Putuskan, lalu kirim link lagi. Setelah petugas membagikan nomornya di Telegram, nomor HP di daftar petugas ikut berganti"], ["QR rusak atau disalahgunakan", "QR rusak: Cetak QR. Disalahgunakan: Ganti QR, lalu ganti stikernya karena QR lama langsung mati"], ["Mengubah batas waktu atau isi pesan", "Manajemen, bagian Pengaturan"],
 ])}
-<div class="shots">${shot("dashboard", "Dashboard dan tiket yang perlu keputusan")}${shot("rekap", "Rekap dan unduh Excel")}${shot("petugas", "Daftar petugas dan link Telegram")}${shot("pengaturan", "Menghubungkan Telegram supervisor")}</div>
+<div class="shots">${shot("dashboard", "Dashboard dan tiket yang perlu keputusan")}${shot("rekap", "Rekap dan unduh Excel")}${shot("petugas", "Daftar petugas dan link Telegram")}${shot("area-petugas", "Memilih area tugas per gedung dan lantai")}${shot("pengaturan", "Menghubungkan Telegram supervisor")}</div>
 <h3>6.4 Pertanyaan umum</h3>
 ${table(["Pertanyaan", "Jawaban"], [
-  ["Apakah pelapor perlu akun?", "Tidak. Nama dan nomor pelapor juga tidak diminta."], ["Mengapa laporan ditolak?", "Biasanya foto terlalu gelap, buram, atau bukan foto toilet."], ["Bagaimana jika tidak ada sinyal?", "Laporan disimpan di ponsel dan dikirim saat KATO terbuka dengan koneksi yang sudah pulih."], ["Kamera tidak terbuka?", "Ikuti langkah izin kamera di layar, atau tekan Pakai kamera bawaan ponsel."], ["Mengapa bot tidak bisa langsung mengirim pesan ke petugas?", "Telegram mewajibkan setiap orang menekan Start lebih dulu."], ["Siapa yang menerima email rekap?", "Semua akun supervisor. Selama belum ada domain sendiri, yang sampai hanya ke pemilik akun Resend."],
+  ["Apakah pelapor perlu akun?", "Tidak. Nama dan nomor pelapor juga tidak diminta."], ["Mengapa laporan ditolak?", "Foto hitam atau terlalu gelap, sangat buram sampai tidak dapat dikenali, atau jelas bukan foto toilet (layar, swafoto, dokumen). Foto bagian toilet mana pun diterima, walaupun masalahnya tidak terlihat jelas."], ["Apa itu saran untuk petugas?", "Dua kalimat dari AI: yang terlihat di foto, lalu yang perlu dikerjakan. Tampil di pesan tugas dan dashboard. Saran ini bukan perintah wajib."], ["Bagaimana jika tidak ada sinyal?", "Laporan disimpan di ponsel dan dikirim saat KATO terbuka dengan koneksi yang sudah pulih."], ["Kamera tidak terbuka?", "Ikuti langkah izin kamera di layar, atau tekan Pakai kamera bawaan ponsel."], ["Mengapa bot tidak bisa langsung mengirim pesan ke petugas?", "Telegram mewajibkan setiap orang menekan Start lebih dulu."], ["Siapa yang menerima email rekap?", "Semua akun supervisor. Selama belum ada domain sendiri, yang sampai hanya ke pemilik akun Resend."],
 ])}`;
 
 const L = "Lulus";
 const uji = () => `
 <h3>7.1 Ringkasan hasil</h3>
-${table(["Jenis pengujian", "Cakupan", "Hasil per 10 Desember 2026"], [["Tes unit", "14 kasus: aturan, keamanan, format, antrean luring", "14 lulus"], ["Tes integrasi API", "22 kasus lewat API dengan database lokal. Gemini, Telegram, dan Resend disimulasikan", "22 lulus"], ["Uji coba di sistem yang berjalan", "10 pemeriksaan", "9 lulus, 1 gagal (email rekap ke alamat lain)"], ["Uji penerimaan pengguna (UAT)", "12 skenario disiapkan", "Belum dilakukan"], ["Uji beban, keamanan independen, dan banyak perangkat", "Belum disiapkan", "Belum dilakukan"]])}
+${table(["Jenis pengujian", "Cakupan", "Hasil per 14 Desember 2026"], [["Tes unit", "14 kasus: aturan, keamanan, format, antrean luring", "14 lulus"], ["Tes integrasi API", "23 kasus lewat API dengan database lokal. Gemini, Telegram, dan Resend disimulasikan", "23 lulus"], ["Uji coba di sistem yang berjalan", "10 pemeriksaan", "9 lulus, 1 gagal (email rekap ke alamat lain)"], ["Uji penerimaan pengguna (UAT)", "12 skenario disiapkan", "Belum dilakukan"], ["Uji beban, keamanan independen, dan banyak perangkat", "Belum disiapkan", "Belum dilakukan"]])}
 <h3>7.2 Lingkungan dan cara menjalankan</h3>
 ${p("Tes otomatis memakai Vitest. Tes integrasi menjalankan Worker dengan D1 dan R2 lokal. Jalankan <code>npm test</code> dari folder <code>app</code>. Langkah, data uji, dan hasil setiap skenario ada di bab 8.")}
 <h3>7.3 Tes unit</h3>
@@ -505,9 +505,9 @@ ${table(["ID", "Yang diuji", "Terkait", "Hasil"], [
 ])}
 <h3>7.4 Tes integrasi</h3>
 ${table(["ID", "Yang diuji", "Terkait", "Hasil"], [
-  ["TI-01", "Web dan pemeriksaan kesehatan merespons", "Ketersediaan", L], ["TI-02", "Pendaftaran supervisor dan penolakan orang luar", "BR-05, BR-06", L], ["TI-03", "Mengelola area, toilet, dan petugas", "FR-15, BR-29", L], ["TI-04", "Telegram hanya terhubung lewat link pribadi dan webhook yang sah", "FR-06", L], ["TI-05", "Laporan divalidasi lalu petugas diberi tahu", "FR-01 sampai FR-06", L], ["TI-06", "Metadata foto dihapus", "BR-31", L], ["TI-07", "Menerima tugas dari tombol lalu selesai dengan foto bukti", "FR-09 sampai FR-11", L],
+  ["TI-01", "Web dan pemeriksaan kesehatan merespons", "Ketersediaan", L], ["TI-02", "Pendaftaran supervisor dan penolakan orang luar", "BR-05, BR-06", L], ["TI-03", "Mengelola area, toilet, dan petugas", "FR-15, BR-29", L], ["TI-04", "Telegram hanya terhubung lewat link pribadi dan webhook yang sah. Nomor HP diganti hanya dengan kontak milik pengirim", "FR-06, BR-29", L], ["TI-05", "Laporan divalidasi lalu petugas diberi tahu", "FR-01 sampai FR-06", L], ["TI-06", "Metadata foto dihapus", "BR-31", L], ["TI-07", "Menerima tugas dari tombol lalu selesai dengan foto bukti", "FR-09 sampai FR-11", L],
   ["TI-08", "Ringkasan dashboard dan ekspor rekap", "FR-13, FR-14", L], ["TI-09", "Eskalasi saat area tidak punya petugas aktif", "BR-15", L], ["TI-10", "Tugas yang ditolak diteruskan satu kali dari tombol supervisor", "FR-08, BR-18", L], ["TI-11", "Eskalasi dan pemutusan saat petugas memblokir bot", "FR-07", L], ["TI-12", "Laporan dengan lokasi manual, tanpa membocorkan token QR", "BR-03, BR-04", L], ["TI-13", "Email rekap terpisah, satu alamat gagal tidak menghalangi yang lain", "FR-12, BR-28", L],
-  ["TI-14", "Laporan tidak lengkap dan batas 5 laporan per ponsel", "BR-08, BR-09", L], ["TI-15", "Laporan tidak sesuai dan duplikat", "BR-12, BR-13", L], ["TI-16", "Pembagian tugas dan bukti sebelum tugas diterima", "BR-15, BR-19", L], ["TI-17", "Eskalasi karena batas waktu dan penugasan ulang dari dashboard", "FR-07, FR-08", L], ["TI-18", "Eskalasi saat AI terus gagal", "BR-11", L], ["TI-19", "Riwayat tidak dapat diubah atau dihapus", "BR-25", L], ["TI-20", "QR lama dan toilet nonaktif", "BR-01, BR-02", L], ["TI-21", "Petugas nonaktif dan perubahan pengaturan", "BR-29, BR-30", L], ["TI-22", "Validasi akun, batas login, dan akhir sesi", "BR-05", L],
+  ["TI-14", "Laporan tidak lengkap dan batas 5 laporan per ponsel", "BR-08, BR-09", L], ["TI-15", "Foto hitam atau bukan toilet ditolak, foto toilet diterima, duplikat ditautkan", "BR-12, BR-13", L], ["TI-16", "Pembagian tugas dan bukti sebelum tugas diterima", "BR-15, BR-19", L], ["TI-17", "Eskalasi karena batas waktu dan penugasan ulang dari dashboard", "FR-07, FR-08", L], ["TI-18", "Pindah ke model cadangan saat model utama sibuk", "FR-04", L], ["TI-19", "Laporan diterima tanpa AI saat AI terus gagal", "BR-11", L], ["TI-20", "Riwayat tidak dapat diubah atau dihapus", "BR-25", L], ["TI-21", "QR lama dan toilet nonaktif", "BR-01, BR-02", L], ["TI-22", "Petugas nonaktif dan perubahan pengaturan", "BR-29, BR-30", L], ["TI-23", "Validasi akun, batas login, dan akhir sesi", "BR-05", L],
 ])}
 <h3>7.5 Uji coba di sistem yang berjalan</h3>
 ${p("Dilakukan 9–10 Desember 2026. KTO-000003 sampai KTO-000005 dimasukkan langsung ke database setelah tahap AI, sehingga hanya menguji pengiriman pesan dan eskalasi.")}

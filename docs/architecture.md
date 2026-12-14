@@ -84,7 +84,7 @@ A claimed job is leased for two minutes, so a job cut off mid-run is picked up a
 
 | Job | Does |
 |---|---|
-| `validate_ticket` | Gemini checks photo and text, suggests categories and the task, and matches duplicates against the toilet's open tickets. On the last failed attempt the ticket escalates with reason `ai_unavailable` |
+| `validate_ticket` | Gemini checks photo and text, suggests categories and the task, and matches duplicates against the toilet's open tickets. Runs 3 attempts; after the last failed one the report is accepted without AI (the reporter's categories, no suggestion) and dispatched like a valid one. `gemini-3.5-flash-lite` answers first, `gemini-3.5-flash` takes over at once when it is overloaded |
 | `notify_assignment` | Telegram the PIC: task, link, and the "Saya Kerjakan" / "Tidak Bisa" buttons. Schedules `expire_assignment` at the deadline. Escalates when the PIC is disconnected, blocked the bot, or every attempt failed |
 | `expire_assignment` | Escalates when nobody accepted before the deadline |
 | `notify_escalation` | Telegram connected supervisors with a button per reachable staff member |
@@ -96,7 +96,7 @@ A Telegram or Gemini outage delays work without losing it.
 ## Integrations
 
 - **Gemini:** keys from `GEMINI_API_KEYS` are tried in order. A key that hits a rate limit cools down and the next one is used ([ADR 6](decisions/0006-gemini-key-fallback.md)).
-- **Telegram:** one bot ([ADR 8](decisions/0008-telegram.md)). A bot cannot write first, so every staff member and supervisor has a signed `t.me` link; pressing Start there stores their chat id. Only connected staff are picked for tasks. Updates arrive at `/api/v1/webhooks/telegram` and need the `TELEGRAM_WEBHOOK_SECRET` header. Telegram has no idempotency key, so a job cut off right after sending can repeat a message.
+- **Telegram:** one bot ([ADR 8](decisions/0008-telegram.md)). A bot cannot write first, so every staff member and supervisor has a signed `t.me` link; pressing Start there stores their chat id. The bot then offers a "Bagikan nomor HP" contact button; a shared contact replaces the phone on file, but only when it belongs to the sender (`contact.user_id` equals `from.id`). Only connected staff are picked for tasks. Updates arrive at `/api/v1/webhooks/telegram` and need the `TELEGRAM_WEBHOOK_SECRET` header. Telegram has no idempotency key, so a job cut off right after sending can repeat a message.
 - **Resend:** the monthly recap e-mail. Sends carry an idempotency key, so a retried job does not mail twice.
 
 ## Security
