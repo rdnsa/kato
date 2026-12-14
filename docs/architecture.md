@@ -58,8 +58,8 @@ stateDiagram-v2
   [*] --> validating: report submitted
   validating --> rejected: AI says not a valid report
   validating --> duplicate: AI matches an open ticket for the same toilet
-  validating --> escalated: AI still unavailable after retries, or no reachable PIC
-  validating --> awaiting_acceptance: PIC picked by area, Telegram sent
+  validating --> escalated: AI still unavailable after retries, or no staff member on Telegram at all
+  validating --> awaiting_acceptance: PIC picked by area (any area if none is on Telegram), Telegram sent
   awaiting_acceptance --> in_progress: PIC taps "Saya Kerjakan"
   awaiting_acceptance --> escalated: deadline passed, PIC declined or message undeliverable
   escalated --> awaiting_acceptance: supervisor reassigns (Telegram button or dashboard)

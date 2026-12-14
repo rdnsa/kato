@@ -1,11 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Check, LoaderCircle } from "lucide-react";
 import { api, errorMessage, unwrap, type Schemas } from "../api/client";
 import { AppHeader, BackNav, Footnote, Screen } from "../components/brand";
 import { Badge, ButtonLink, Notice, Skeleton } from "../components/ui";
 import { formatDateTime } from "../lib/format";
-import { TICKET_STATUS } from "../lib/labels";
+import { deviceId } from "../features/report/offline-queue";
+import { ISSUE_CATEGORY, TICKET_STATUS } from "../lib/labels";
 
 export const Route = createFileRoute("/s/$number")({
   component: ReportStatus,
@@ -26,7 +28,7 @@ function ReportStatus() {
   const { number } = Route.useParams();
   const status = useQuery({
     queryKey: ["report-status", number],
-    queryFn: () => unwrap(api.GET("/api/v1/reports/{number}", { params: { path: { number } } })),
+    queryFn: () => unwrap(api.GET("/api/v1/reports/{number}", { params: { path: { number } }, headers: { "x-device-id": deviceId() } })),
     refetchInterval: ({ state: { data } }) => (data && FINAL.includes(data.status) ? false : data?.status === "validating" ? 3_000 : 15_000),
   });
 
@@ -38,6 +40,7 @@ function ReportStatus() {
           <div>
             <p className="text-sm text-muted">Nomor laporan</p>
             <h1 className="text-display font-semibold tabular">{number}</h1>
+            {status.data?.report && <OwnReport number={number} report={status.data.report} />}
           </div>
 
           <div className="split-side lg:glass lg:rounded-card lg:p-10 lg:pt-6">
@@ -51,7 +54,7 @@ function ReportStatus() {
           </div>
 
           <div className="mt-10 flex flex-col gap-3 lg:items-start">
-            <ButtonLink to="/scan" variant="secondary">
+            <ButtonLink to="/lapor" variant="secondary">
               Laporkan toilet lain
             </ButtonLink>
             <p className="text-center text-xs text-muted">Simpan atau tandai halaman ini untuk memantau laporanmu.</p>
@@ -61,6 +64,56 @@ function ReportStatus() {
       <Footnote />
     </Screen>
   );
+}
+
+/** What the reporter sent and what the officer was asked to do; the API only returns it to the sending device. */
+function OwnReport({ number, report }: { number: string; report: NonNullable<Schemas["PublicTicketStatus"]["report"]> }) {
+  const photo = useReportPhoto(number);
+  return (
+    <div className="mt-6 flex flex-col gap-4 lg:max-w-md">
+      {photo === undefined && <Skeleton className="aspect-[4/3] w-full" />}
+      {photo && <img src={photo} alt="Foto yang kamu kirim" className="aspect-[4/3] w-full rounded-card object-cover" />}
+      <div>
+        <p className="text-sm text-muted">Deskripsimu</p>
+        <p className="mt-0.5 text-[15px] leading-relaxed">{report.description}</p>
+      </div>
+      {report.issue_categories.length > 0 && (
+        <div>
+          <p className="text-sm text-muted">Masalah</p>
+          <p className="mt-0.5 text-[15px]">{report.issue_categories.map((c) => ISSUE_CATEGORY[c]).join(", ")}</p>
+        </div>
+      )}
+      {report.task_suggestion && (
+        <div>
+          <p className="text-sm text-muted">Yang akan dikerjakan petugas</p>
+          <p className="mt-0.5 text-[15px] leading-relaxed">{report.task_suggestion}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The photo needs the device header, so it is fetched as a blob instead of an <img src> URL. */
+function useReportPhoto(number: string) {
+  const [url, setUrl] = useState<string>();
+  useEffect(() => {
+    let objectUrl: string | undefined;
+    let cancelled = false;
+    fetch(`/api/v1/reports/${encodeURIComponent(number)}/photo`, { headers: { "x-device-id": deviceId() } })
+      .then((r) => (r.ok ? r.blob() : undefined))
+      .then((blob) => {
+        if (cancelled) return;
+        if (!blob) return setUrl("");
+        objectUrl = URL.createObjectURL(blob);
+        setUrl(objectUrl);
+      })
+      .catch(() => !cancelled && setUrl(""));
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [number]);
+  return url;
 }
 
 function StatusBody({ ticket }: { ticket: Schemas["PublicTicketStatus"] }) {

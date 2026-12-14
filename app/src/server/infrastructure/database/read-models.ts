@@ -109,7 +109,7 @@ export class ReadModels {
   publicStatusRow(number: string) {
     return this.sql.first<Row>(
       `SELECT t.number, t.status, o.building, o.floor, o.kind, o.label, p.number AS parent_number, t.rejection_reason,
-         t.created_at, t.accepted_at, t.resolved_at
+         t.created_at, t.accepted_at, t.resolved_at, t.description, t.task_suggestion, t.issue_categories, t.device_hash, t.report_photo_id
        FROM tickets t JOIN toilets o ON o.id = t.toilet_id LEFT JOIN tickets p ON p.id = t.parent_ticket_id WHERE t.number = ?`,
       number,
     );

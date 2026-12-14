@@ -88,7 +88,7 @@ ${table(["ID", "Aturan", "Status", "Penerapan"], [
   ["BR-01", "Satu QR untuk satu toilet", "Terpenuhi", "Token acak unik per toilet"],
   ["BR-02", "QR tidak dikenal atau nonaktif ditolak", "Terpenuhi", "Pesan kesalahan tampil dan dicatat di log"],
   ["BR-03", "Lokasi terkunci setelah ditetapkan", "Terpenuhi", "Berasal dari QR atau daftar resmi"],
-  ["BR-04", "Pelapor tidak perlu akun dan tidak melihat data internal", "Terpenuhi", "Halaman status hanya memuat lokasi, status, alasan penolakan, dan waktu"],
+  ["BR-04", "Pelapor tidak perlu akun dan tidak melihat data internal", "Terpenuhi", "Halaman status umum hanya memuat lokasi, status, alasan penolakan, dan waktu. Foto, deskripsi, dan saran tugas hanya tampil di perangkat yang mengirim laporan"],
   ["BR-05", "Supervisor wajib login, sesi 30 menit", "Terpenuhi", "Dihitung dari aktivitas terakhir"],
   ["BR-06", "Akses sesuai peran, percobaan di luar wewenang dicatat", "Sebagian", "Akses ditolak dengan kode 401, belum ada log khusus"],
   ["BR-07", "Tautan tugas hanya untuk satu tiket", "Berubah", "Tautan mati saat tugas dialihkan. Setelah selesai hanya menampilkan halaman selesai"],
@@ -99,7 +99,7 @@ ${table(["ID", "Aturan", "Status", "Penerapan"], [
   ["BR-12", "Laporan duplikat ditautkan ke tiket induk", "Terpenuhi", "Tidak mengirim pesan baru"],
   ["BR-13", "Laporan tidak sesuai ditolak dengan alasan", "Terpenuhi", "Tetap tersimpan"],
   ["BR-14", "Saran AI bukan kewajiban dan tidak mengubah status", "Terpenuhi", "Ditampilkan sebagai saran"],
-  ["BR-15", "Petugas dipilih dari area yang sama dan aktif", "Terpenuhi", "Harus terhubung ke Telegram. Dipilih yang tugasnya paling sedikit"],
+  ["BR-15", "Petugas dipilih dari area yang sama dan aktif", "Terpenuhi", "Harus terhubung ke Telegram. Dipilih yang tugasnya paling sedikit. Kalau area tidak punya petugas yang terhubung, dipilih dari area lain"],
   ["BR-16", "Pesan tugas memuat lokasi, tugas, tautan, tombol", "Berubah", "Lewat Telegram, tanpa data pelapor"],
   ["BR-17", "Batas respons 10 menit", "Terpenuhi", "Dapat diatur 1–120 menit"],
   ["BR-18", "Supervisor meneruskan ke petugas terdaftar", "Terpenuhi", "Setiap penerusan dicatat"],
@@ -176,7 +176,7 @@ ${fig(dfd("l1b", "DFD level 1, proses 4 sampai 6", [
 ]), "DFD level 1, proses 4.0 sampai 6.0.", true)}
 <h3>3.3 DFD level 2: proses 2.0 Kelola Penugasan</h3>
 ${fig(dfd("l2", "DFD level 2 proses 2.0", [
-  { no: "2.1", name: "Pilih Petugas", left: [P("1.0 Terima Laporan", ["Tiket valid dan saran tugas"], [])], right: [D("D2 Petugas dan Lokasi", ["Petugas aktif dan terhubung di area"], []), D("D1 Tiket Laporan", ["Jumlah tugas terbuka per petugas"], ["Penugasan baru"]), P("2.2 Kirim Tugas", [], ["Penugasan"]), P("2.4 Eskalasi", [], ["Tidak ada petugas"])] },
+  { no: "2.1", name: "Pilih Petugas", left: [P("1.0 Terima Laporan", ["Tiket valid dan saran tugas"], [])], right: [D("D2 Petugas dan Lokasi", ["Petugas aktif dan terhubung, di area dulu lalu area lain"], []), D("D1 Tiket Laporan", ["Jumlah tugas terbuka per petugas"], ["Penugasan baru"]), P("2.2 Kirim Tugas", [], ["Penugasan"]), P("2.4 Eskalasi", [], ["Tidak ada petugas terhubung sama sekali"])] },
   { no: "2.2", name: "Kirim Tugas", left: [P("2.1 dan 2.4", ["Penugasan"], []), E("Petugas", [], ["Lokasi, masalah, saran, tombol"])], right: [D("D1 Tiket Laporan", [], ["Waktu kirim dan batas waktu"]), P("2.4 Eskalasi", [], ["Pesan gagal terkirim"])] },
   { no: "2.3", name: "Proses Respons", left: [E("Petugas", ["Saya Kerjakan atau Tidak Bisa"], ["Tautan foto bukti"])], right: [D("D1 Tiket Laporan", ["Batas waktu penugasan"], ["Waktu terima atau penolakan"]), P("2.4 Eskalasi", [], ["Ditolak atau lewat batas waktu"])] },
   { no: "2.4", name: "Eskalasi dan Penugasan Ulang", left: [P("2.1, 2.2, 2.3", ["Alasan eskalasi"], []), E("Supervisor", ["Petugas yang dipilih"], ["Eskalasi dan pilihan petugas"])], right: [D("D3 Akun Supervisor", ["ID chat supervisor"], []), D("D1 Tiket Laporan", [], ["Eskalasi dan penugasan baru"]), P("2.2 Kirim Tugas", [], ["Penugasan"])] },
@@ -433,7 +433,7 @@ ${table(["Tabel", "Isi", "Kolom penting"], [
 <h3>5.4 Daftar API</h3>
 ${p("Semua alamat diawali <code>/api/v1</code>, kecuali pemeriksaan kesehatan di <code>/api/health</code> dan <code>/api/ready</code>.")}
 ${table(["Metode", "Alamat", "Kegunaan", "Akses"], [
-  ["GET", "<code>/toilets</code>, <code>/toilets/{qr}</code>", "Daftar lokasi, atau satu lokasi dari QR", "Publik"], ["POST", "<code>/reports</code>, <code>/toilets/{qr}/reports</code>", "Mengirim laporan", "Publik, dibatasi"], ["GET", "<code>/reports/{nomor}</code>", "Status laporan", "Publik"],
+  ["GET", "<code>/toilets</code>, <code>/toilets/{qr}</code>", "Daftar lokasi, atau satu lokasi dari QR", "Publik"], ["POST", "<code>/reports</code>, <code>/toilets/{qr}/reports</code>", "Mengirim laporan", "Publik, dibatasi"], ["GET", "<code>/reports/{nomor}</code>, <code>/reports/{nomor}/photo</code>", "Status laporan; foto, deskripsi, dan saran tugas hanya untuk perangkat pelapor (header <code>x-device-id</code>)", "Publik"],
   ["GET", "<code>/tasks/{token}</code>, <code>/tasks/{token}/photo</code>", "Detail tugas dan foto laporan", "Tautan tugas"], ["POST", "<code>/tasks/{token}/accept</code>, <code>/tasks/{token}/proof</code>", "Menerima tugas, mengirim bukti", "Tautan tugas"], ["POST", "<code>/webhooks/telegram</code>", "Menerima tombol dan Start dari Telegram", "Header rahasia"],
   ["POST", "<code>/admin/auth/register</code>, <code>/login</code>, <code>/logout</code>", "Akun dan sesi", "Kode daftar, atau login"], ["GET", "<code>/admin/me</code>, <code>/admin/summary</code>", "Profil dan ringkasan", "Supervisor"], ["GET", "<code>/admin/tickets</code>, <code>/admin/tickets/{id}</code>", "Daftar dan detail tiket", "Supervisor"], ["POST", "<code>/admin/tickets/{id}/reassign</code>", "Menugaskan ulang", "Supervisor"],
   ["GET", "<code>/admin/photos/{id}</code>", "Foto laporan dan bukti", "Supervisor"], ["GET", "<code>/admin/recap</code>, <code>/admin/recap/export</code>", "Rekap dan Excel", "Supervisor"], ["GET, POST, PUT", "<code>/admin/areas</code>, <code>/admin/toilets</code>, <code>/admin/staff</code>", "Mengelola data", "Supervisor"], ["POST", "<code>/admin/toilets/{id}/rotate-qr</code>", "Mengganti QR", "Supervisor"],
@@ -506,7 +506,7 @@ ${table(["ID", "Yang diuji", "Terkait", "Hasil"], [
 <h3>7.4 Tes integrasi</h3>
 ${table(["ID", "Yang diuji", "Terkait", "Hasil"], [
   ["TI-01", "Web dan pemeriksaan kesehatan merespons", "Ketersediaan", L], ["TI-02", "Pendaftaran supervisor dan penolakan orang luar", "BR-05, BR-06", L], ["TI-03", "Mengelola area, toilet, dan petugas", "FR-15, BR-29", L], ["TI-04", "Telegram hanya terhubung lewat link pribadi dan webhook yang sah. Nomor HP diganti hanya dengan kontak milik pengirim", "FR-06, BR-29", L], ["TI-05", "Laporan divalidasi lalu petugas diberi tahu", "FR-01 sampai FR-06", L], ["TI-06", "Metadata foto dihapus", "BR-31", L], ["TI-07", "Menerima tugas dari tombol lalu selesai dengan foto bukti", "FR-09 sampai FR-11", L],
-  ["TI-08", "Ringkasan dashboard dan ekspor rekap", "FR-13, FR-14", L], ["TI-09", "Eskalasi saat area tidak punya petugas aktif", "BR-15", L], ["TI-10", "Tugas yang ditolak diteruskan satu kali dari tombol supervisor", "FR-08, BR-18", L], ["TI-11", "Eskalasi dan pemutusan saat petugas memblokir bot", "FR-07", L], ["TI-12", "Laporan dengan lokasi manual, tanpa membocorkan token QR", "BR-03, BR-04", L], ["TI-13", "Email rekap terpisah, satu alamat gagal tidak menghalangi yang lain", "FR-12, BR-28", L],
+  ["TI-08", "Ringkasan dashboard dan ekspor rekap", "FR-13, FR-14", L], ["TI-09", "Tugas diberikan ke petugas area lain saat area tidak punya petugas yang terhubung", "BR-15", L], ["TI-10", "Tugas yang ditolak diteruskan satu kali dari tombol supervisor", "FR-08, BR-18", L], ["TI-11", "Eskalasi dan pemutusan saat petugas memblokir bot", "FR-07", L], ["TI-12", "Laporan dengan lokasi manual, tanpa membocorkan token QR", "BR-03, BR-04", L], ["TI-13", "Email rekap terpisah, satu alamat gagal tidak menghalangi yang lain", "FR-12, BR-28", L],
   ["TI-14", "Laporan tidak lengkap dan batas 5 laporan per ponsel", "BR-08, BR-09", L], ["TI-15", "Foto hitam atau bukan toilet ditolak, foto toilet diterima, duplikat ditautkan", "BR-12, BR-13", L], ["TI-16", "Pembagian tugas dan bukti sebelum tugas diterima", "BR-15, BR-19", L], ["TI-17", "Eskalasi karena batas waktu dan penugasan ulang dari dashboard", "FR-07, FR-08", L], ["TI-18", "Pindah ke model cadangan saat model utama sibuk", "FR-04", L], ["TI-19", "Laporan diterima tanpa AI saat AI terus gagal", "BR-11", L], ["TI-20", "Riwayat tidak dapat diubah atau dihapus", "BR-25", L], ["TI-21", "QR lama dan toilet nonaktif", "BR-01, BR-02", L], ["TI-22", "Petugas nonaktif dan perubahan pengaturan", "BR-29, BR-30", L], ["TI-23", "Validasi akun, batas login, dan akhir sesi", "BR-05", L],
 ])}
 <h3>7.5 Uji coba di sistem yang berjalan</h3>

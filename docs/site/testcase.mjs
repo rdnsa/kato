@@ -46,7 +46,7 @@ const modules = [
     ["FR-10, BR-22", "Mengulang foto bukti di ponsel", "Tugas sudah diterima", ["Tekan Ambil foto bukti", "Tekan Foto ulang", "Ambil lagi", "Tekan Kirim foto"], "Kamera ponsel", "Hanya foto terakhir yang terkirim, lalu muncul Laporan terselesaikan", "", M],
   ]],
   ["ESK", "Eskalasi", [
-    ["BR-15", "Tidak ada petugas di area", "Area tanpa petugas, supervisor terhubung", ["Kirim laporan"], "Toilet Gedung H", "Supervisor menerima eskalasi dan pilihan petugas yang terhubung", "Pesan terkirim dengan alasan Tidak ada petugas aktif dan satu pilihan petugas", O],
+    ["BR-15", "Tidak ada petugas di area", "Area tanpa petugas yang terhubung, ada petugas terhubung di area lain", ["Kirim laporan"], "Toilet Gedung H", "Tugas langsung dikirim ke petugas area lain yang terhubung", "Tugas terkirim ke petugas area lain, status Menunggu Petugas", O],
     ["FR-07, BR-17", "Petugas tidak menjawab", "Tugas sudah terkirim", ["Tunggu sampai batas waktu lewat"], "Batas waktu dimajukan dalam tes", "Tiket dieskalasi dengan alasan batas waktu", "Status Dieskalasi, alasan batas waktu. Juga terjadi di sistem berjalan pada KTO-000005 setelah 10 menit", O],
     ["FR-08, BR-18", "Menugaskan ulang dari Telegram", "Supervisor menerima eskalasi", ["Tekan nama petugas", "Tekan sekali lagi"], "Tombol nama petugas", "Tugas terkirim satu kali. Tekanan kedua diabaikan", "Status Menunggu Petugas. Tekanan kedua dijawab Pesan ini sudah dijawab.", O],
     ["FR-08, BR-18", "Menugaskan ulang dari dashboard", "Tiket dieskalasi", ["Buka tiket", "Pilih petugas", "Tekan Tugaskan ulang"], "Petugas pengganti", "Petugas baru menerima tugas dan tautan lama tidak berlaku", "Pesan terkirim ke petugas baru. Tautan lama menjawab kode 410", O],

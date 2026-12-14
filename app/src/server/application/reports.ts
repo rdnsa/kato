@@ -4,6 +4,7 @@ import { invalid, isFailure, notFound } from "../domain/errors";
 import { locationLabel } from "../domain/places";
 import { parseDescription, type Ticket, tickets } from "../domain/ticket";
 import { fingerprint } from "../infrastructure/crypto";
+import { json, type Row } from "../infrastructure/database/sql";
 import { newCommit } from "../infrastructure/database/tickets";
 import type { AppContext } from "./context";
 
@@ -96,9 +97,11 @@ export class Reports {
     }
   }
 
-  async publicTicketStatus(number: string): Promise<S["PublicTicketStatus"]> {
+  /** The reporter's own device also gets the photo, description and task, since ticket numbers are guessable. */
+  async publicTicketStatus(number: string, deviceId = ""): Promise<S["PublicTicketStatus"]> {
     const r = await this.ctx.db.readModels.publicStatusRow(number.trim().toUpperCase());
     if (!r) throw notFound("ticket");
+    const own = await this.isReporter(r, deviceId);
     return {
       number: r.number as string,
       status: r.status as S["TicketStatus"],
@@ -108,6 +111,25 @@ export class Reports {
       created_at: r.created_at as string,
       accepted_at: (r.accepted_at as string | null) ?? null,
       resolved_at: (r.resolved_at as string | null) ?? null,
+      report: own
+        ? {
+            description: r.description as string,
+            task_suggestion: (r.task_suggestion as string | null) || null,
+            issue_categories: json<S["IssueCategory"][]>(r.issue_categories, []),
+          }
+        : null,
     };
+  }
+
+  /** The submitted photo, only for the device that sent it. */
+  async reportPhoto(number: string, deviceId: string) {
+    const r = await this.ctx.db.readModels.publicStatusRow(number.trim().toUpperCase());
+    if (!r || !(await this.isReporter(r, deviceId))) throw notFound("photo");
+    return this.ctx.photoBytes(r.report_photo_id as string);
+  }
+
+  private async isReporter(r: Row, deviceId: string) {
+    const id = deviceId.trim();
+    return id.length >= 8 && id.length <= 128 && (await fingerprint(this.ctx.env.APP_SECRET, id)) === r.device_hash;
   }
 }

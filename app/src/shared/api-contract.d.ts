@@ -776,6 +776,12 @@ export interface components {
             number: string;
             parent_number?: string | null;
             rejection_reason?: string | null;
+            /** @description Only for the device that sent the report (header `x-device-id`). */
+            report?: {
+                description: string;
+                issue_categories: components["schemas"]["IssueCategory"][];
+                task_suggestion?: string | null;
+            } | null;
             /** Format: date-time */
             resolved_at?: string | null;
             status: components["schemas"]["TicketStatus"];

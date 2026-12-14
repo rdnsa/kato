@@ -2,6 +2,7 @@
 import { Router, type Request } from "express";
 import { invalid } from "../domain/errors";
 import type { Services } from "./app";
+import { sendJpeg } from "./respond";
 import { clientIp, readUpload, type Upload, UUID } from "./request";
 
 /** Reporter upload, keyed by the scanned QR or by a toilet picked from the list. */
@@ -51,5 +52,8 @@ export const publicRoutes = Router()
     res.status(201).json(await report(res.locals.app, req, { toiletId: form.text("toilet_id").trim() }, form));
   })
   .get("/api/v1/reports/:number", async (req, res) => {
-    res.json(await res.locals.app.reports.publicTicketStatus(req.params.number));
+    res.json(await res.locals.app.reports.publicTicketStatus(req.params.number, req.get("x-device-id")));
+  })
+  .get("/api/v1/reports/:number/photo", async (req, res) => {
+    sendJpeg(res, await res.locals.app.reports.reportPhoto(req.params.number, req.get("x-device-id") ?? ""));
   });

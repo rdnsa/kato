@@ -243,7 +243,15 @@ describe("KATO worker", () => {
     expect((await json(again)).ticket_number).toBe(ticketNumber);
 
     const status = await json(await call("GET", `/api/v1/reports/${ticketNumber.toLowerCase()}`));
-    expect(status).toMatchObject({ status: "awaiting_acceptance", location: "Gedung C · Lt 2 · Perempuan · WC 1" });
+    expect(status).toMatchObject({ status: "awaiting_acceptance", location: "Gedung C · Lt 2 · Perempuan · WC 1", report: null });
+    const own = { headers: { "x-device-id": "device-12345678" } };
+    expect((await json(await call("GET", `/api/v1/reports/${ticketNumber}`, own))).report).toEqual({
+      description: "Lantai sangat basah dan licin di dekat wastafel",
+      task_suggestion: "Pel lantai.",
+      issue_categories: ["wet_floor"],
+    });
+    expect((await call("GET", `/api/v1/reports/${ticketNumber}/photo`)).status).toBe(404);
+    expect((await call("GET", `/api/v1/reports/${ticketNumber}/photo`, own)).headers.get("content-type")).toBe("image/jpeg");
     task = messages().find((m) => buttons(m).length)!;
     expect(task.chat_id).toBe("111");
     expect(buttons(task)).toEqual(["✅ Saya Kerjakan", "❌ Tidak Bisa"]);
@@ -301,7 +309,7 @@ describe("KATO worker", () => {
     expect(badDate.status).toBe(422);
   });
 
-  it("escalates to supervisors when the area has no active PIC", async () => {
+  it("hands the task to a connected officer of another area when the area has no PIC", async () => {
     const headers = { cookie };
     const area = await json<{ id: string }>(await call("POST", "/api/v1/admin/areas", { headers, json: { name: "Gedung H" } }));
     const toilet = await json<{ report_url: string }>(
@@ -315,12 +323,9 @@ describe("KATO worker", () => {
     form.set("photo", new File([fakeJpeg(3)], "foto.jpg"));
     const before = sent.length;
     await call("POST", `/api/v1/toilets/${toilet.report_url.split("/r/")[1]}/reports`, { form });
-    expect(await json(await call("GET", "/api/v1/reports/KTO-000002"))).toMatchObject({ status: "escalated" });
-    const escalation = messages(before)[0]!;
-    expect(escalation).toMatchObject({ chat_id: "500", text: expect.stringContaining("Tidak ada petugas aktif") });
-    expect(escalation.text).toMatch(/https:\/\/kato\.test\/admin\/tiket\/[\w-]{36}/);
-    // Miranda never pressed Start, so only Sri is offered.
-    expect(buttons(escalation)).toEqual(["Sri"]);
+    expect(await json(await call("GET", "/api/v1/reports/KTO-000002"))).toMatchObject({ status: "awaiting_acceptance" });
+    // Miranda never pressed Start, so Sri (another area) gets it.
+    expect(messages(before)).toEqual([expect.objectContaining({ chat_id: "111", text: expect.stringContaining("Gedung H") })]);
   });
 
   it("passes a declined task on once, from the supervisor's button", async () => {

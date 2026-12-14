@@ -46,11 +46,12 @@ export class AiValidation {
     console.log(`report ${ticket.number} validated: ${ticket.status}`);
   }
 
-  /** BR-15: the least-loaded reachable PIC of the toilet's area, or escalation when there is none. */
+  /** BR-15: the least-loaded reachable PIC of the toilet's area, else of any area; escalation only when nobody is on Telegram. */
   private async routeToPic(commit: TicketCommit, toilet: Toilet) {
     const ticket = commit.ticket;
     const now = this.ctx.now();
-    const staff = await this.ctx.db.people.reachableStaffForArea(toilet.area_id);
+    let staff = await this.ctx.db.people.reachableStaffForArea(toilet.area_id);
+    if (!staff.length) staff = (await this.ctx.db.people.staffList()).filter((s) => s.is_active && s.telegram_chat_id);
     if (!staff.length) {
       commit.events.push(tickets.escalate(ticket, "no_active_pic", now));
       commit.jobs.push({ job: { kind: "notify_escalation", ticket_id: ticket.id }, run_at: now });
