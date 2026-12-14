@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Printer, RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
-import { ApiError, api, errorMessage, unwrap, type Schemas } from "../../api/client";
-import { SectionTitle } from "../../components/admin";
-import { useToast } from "../../components/toast";
-import { Badge, Button, EmptyState, Field, Input, Notice, Panel, Select, Skeleton } from "../../components/ui";
-import { areasQuery, toiletsQuery } from "../../lib/admin";
-import { TOILET_KIND } from "../../lib/labels";
+import { ApiError, api, errorMessage, unwrap, type Schemas } from "../../../api/client";
+import { SectionTitle } from "../components";
+import { useToast } from "../../../components/toast";
+import { Badge, Button, EmptyState, Field, Input, Notice, Panel, Select, Skeleton } from "../../../components/ui";
+import { areasQuery, toiletsQuery } from "../queries";
+import { TOILET_KIND } from "../../../lib/labels";
 import { printStickers, qrSvg } from "./qr-sticker";
 
 type Toilet = Schemas["ToiletDto"];

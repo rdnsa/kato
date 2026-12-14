@@ -5,7 +5,7 @@ import { useState } from "react";
 import { api, ApiError, errorMessage, unwrap, type Schemas } from "../../api/client";
 import { AuthShell } from "../../components/auth-shell";
 import { Button, Field, Input, Notice, PasswordInput } from "../../components/ui";
-import { meQuery } from "../../lib/admin";
+import { meQuery } from "../../features/admin/queries";
 
 export const Route = createFileRoute("/admin/register")({
   component: Register,

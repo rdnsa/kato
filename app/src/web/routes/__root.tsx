@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { Button, ButtonLink } from "../components/ui";
 import { Footnote, Screen } from "../components/brand";
 import { useToast } from "../components/toast";
-import { flushPendingReports } from "../lib/offline-queue";
+import { flushPendingReports } from "../features/report/offline-queue";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   component: Root,

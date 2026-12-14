@@ -1,6 +1,6 @@
 import { renderSVG } from "uqr";
-import type { Schemas } from "../../api/client";
-import { TOILET_KIND } from "../../lib/labels";
+import type { Schemas } from "../../../api/client";
+import { TOILET_KIND } from "../../../lib/labels";
 
 type Toilet = Schemas["ToiletDto"];
 

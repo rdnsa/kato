@@ -7,7 +7,7 @@ import { useToast } from "../../components/toast";
 import { Button, Chip, Field, Panel, TextArea } from "../../components/ui";
 import type { Schemas } from "../../api/client";
 import { TOILET_KIND } from "../../lib/labels";
-import { deviceId, submitReport } from "../../lib/offline-queue";
+import { deviceId, submitReport } from "./offline-queue";
 
 type Place = Pick<Schemas["PublicToilet"], "building" | "floor" | "kind" | "label">;
 

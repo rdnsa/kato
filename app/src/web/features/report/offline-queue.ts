@@ -1,5 +1,5 @@
 import { createStore, del, entries, set, type UseStore } from "idb-keyval";
-import { NetworkError, postForm, type Schemas } from "../api/client";
+import { NetworkError, postForm, type Schemas } from "../../api/client";
 
 /**
  * Reports that could not reach the server, kept in IndexedDB until the phone is

@@ -3,9 +3,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Download } from "lucide-react";
 import { useState } from "react";
 import { errorMessage, type Schemas } from "../../../api/client";
-import { Bars, PageHeader, SectionTitle, StatTile } from "../../../components/admin";
+import { Bars, PageHeader, SectionTitle, StatTile } from "../../../features/admin/components";
 import { buttonClass, EmptyState, Field, Input, Notice, Panel, Segmented, Skeleton } from "../../../components/ui";
-import { recapQuery } from "../../../lib/admin";
+import { recapQuery } from "../../../features/admin/queries";
 import { formatDate, formatMinutes, todayWib } from "../../../lib/format";
 import { ISSUE_CATEGORY } from "../../../lib/labels";
 

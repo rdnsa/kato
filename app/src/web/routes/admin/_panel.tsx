@@ -5,7 +5,7 @@ import { useRef } from "react";
 import { api, isUnauthorized, unwrap } from "../../api/client";
 import { AppHeader } from "../../components/brand";
 import { Button } from "../../components/ui";
-import { meQuery, useTicketEvents } from "../../lib/admin";
+import { meQuery, useTicketEvents } from "../../features/admin/queries";
 
 export const Route = createFileRoute("/admin/_panel")({
   beforeLoad: async ({ context, location }) => {

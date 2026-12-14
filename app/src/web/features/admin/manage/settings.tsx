@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ApiError, api, errorMessage, unwrap, type Schemas } from "../../api/client";
-import { SectionTitle } from "../../components/admin";
-import { useToast } from "../../components/toast";
-import { Badge, Button, buttonClass, Field, Input, Notice, Panel, Skeleton, TextArea } from "../../components/ui";
-import { meQuery } from "../../lib/admin";
+import { ApiError, api, errorMessage, unwrap, type Schemas } from "../../../api/client";
+import { SectionTitle } from "../components";
+import { useToast } from "../../../components/toast";
+import { Badge, Button, buttonClass, Field, Input, Notice, Panel, Skeleton, TextArea } from "../../../components/ui";
+import { meQuery } from "../queries";
 
 type Settings = Schemas["OperationalSettings"];
 type NumberKey = Exclude<keyof Settings, "templates">;

@@ -1,10 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PageHeader } from "../../../components/admin";
+import { PageHeader } from "../../../features/admin/components";
 import { TabLinks } from "../../../components/ui";
-import { AreasSection } from "../../../features/manage/areas";
-import { SettingsSection } from "../../../features/manage/settings";
-import { StaffSection } from "../../../features/manage/staff";
-import { ToiletsSection } from "../../../features/manage/toilets";
+import { AreasSection } from "../../../features/admin/manage/areas";
+import { SettingsSection } from "../../../features/admin/manage/settings";
+import { StaffSection } from "../../../features/admin/manage/staff";
+import { ToiletsSection } from "../../../features/admin/manage/toilets";
 
 type Tab = "petugas" | "toilet" | "area" | "pengaturan";
 const TABS: Tab[] = ["petugas", "toilet", "area", "pengaturan"];

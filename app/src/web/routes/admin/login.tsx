@@ -5,7 +5,7 @@ import { useState } from "react";
 import { api, ApiError, errorMessage, unwrap } from "../../api/client";
 import { AuthShell } from "../../components/auth-shell";
 import { Button, Field, Input, Notice, PasswordInput } from "../../components/ui";
-import { meQuery } from "../../lib/admin";
+import { meQuery } from "../../features/admin/queries";
 
 export const Route = createFileRoute("/admin/login")({
   validateSearch: (search: Record<string, unknown>): { redirect?: string } =>

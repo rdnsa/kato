@@ -3,7 +3,7 @@ import { ChevronLeft, CircleCheck, ScanLine } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { CameraAccessHelp, TorchButton } from "../components/camera";
 import { hasTorch, openCamera, setTorch } from "../lib/camera";
-import { tokenFromScan } from "../lib/qr";
+import { tokenFromScan } from "../features/report/qr";
 
 export const Route = createFileRoute("/scan")({
   component: Scan,

@@ -3,9 +3,9 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import { useState } from "react";
 import { errorMessage, type Schemas } from "../../../api/client";
-import { PageHeader, SectionTitle, StatTile, TicketCard } from "../../../components/admin";
+import { PageHeader, SectionTitle, StatTile, TicketCard } from "../../../features/admin/components";
 import { Button, EmptyState, Field, Input, Notice, Panel, Segmented, Select, Skeleton, TabLinks } from "../../../components/ui";
-import { recapQuery, summaryQuery, ticketsQuery, toiletsQuery } from "../../../lib/admin";
+import { recapQuery, summaryQuery, ticketsQuery, toiletsQuery } from "../../../features/admin/queries";
 import { formatMinutes, shiftDay, todayWib } from "../../../lib/format";
 import { TICKET_STATUS } from "../../../lib/labels";
 

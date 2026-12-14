@@ -3,10 +3,10 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
 import { useState } from "react";
 import { api, errorMessage, photoUrl, unwrap, type Schemas } from "../../../api/client";
-import { SectionTitle, StatusBadge } from "../../../components/admin";
+import { SectionTitle, StatusBadge } from "../../../features/admin/components";
 import { useToast } from "../../../components/toast";
 import { Badge, Button, Field, Notice, Panel, Select, Skeleton } from "../../../components/ui";
-import { staffQuery, ticketQuery, toiletsQuery } from "../../../lib/admin";
+import { staffQuery, ticketQuery, toiletsQuery } from "../../../features/admin/queries";
 import { formatDateTime, formatPhone } from "../../../lib/format";
 import { ACTOR, ASSIGNMENT_STATUS, ESCALATION_REASON, EVENT_KIND, ISSUE_CATEGORY, OPEN_STATUSES, toiletName, toiletPlace } from "../../../lib/labels";
 

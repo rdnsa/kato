@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ApiError, api, errorMessage, unwrap, type Schemas } from "../../api/client";
-import { SectionTitle } from "../../components/admin";
-import { useToast } from "../../components/toast";
+import { ApiError, api, errorMessage, unwrap, type Schemas } from "../../../api/client";
+import { SectionTitle } from "../components";
+import { useToast } from "../../../components/toast";
 import { Check } from "lucide-react";
-import { Avatar, Badge, Button, Chip, EmptyState, Field, Input, Notice, Panel, Skeleton } from "../../components/ui";
-import { areasQuery, staffQuery } from "../../lib/admin";
-import { formatPhone } from "../../lib/format";
+import { Avatar, Badge, Button, Chip, EmptyState, Field, Input, Notice, Panel, Skeleton } from "../../../components/ui";
+import { areasQuery, staffQuery } from "../queries";
+import { formatPhone } from "../../../lib/format";
 
 type StaffRequest = Schemas["StaffRequest"];
 type Staff = Schemas["StaffView"];

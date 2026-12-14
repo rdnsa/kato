@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { api, errorMessage, unwrap, type Schemas } from "../../api/client";
-import { SectionTitle } from "../../components/admin";
-import { useToast } from "../../components/toast";
-import { Button, EmptyState, Field, Input, Notice, Panel, Skeleton } from "../../components/ui";
-import { areasQuery, staffQuery, toiletsQuery } from "../../lib/admin";
+import { api, errorMessage, unwrap, type Schemas } from "../../../api/client";
+import { SectionTitle } from "../components";
+import { useToast } from "../../../components/toast";
+import { Button, EmptyState, Field, Input, Notice, Panel, Skeleton } from "../../../components/ui";
+import { areasQuery, staffQuery, toiletsQuery } from "../queries";
 
 /** Areas group toilets; staff are assigned per area, and dispatch picks staff by area (BR-12). */
 export function AreasSection() {

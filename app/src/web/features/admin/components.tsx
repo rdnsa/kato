@@ -1,11 +1,11 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { photoUrl, type Schemas } from "../api/client";
-import { meQuery } from "../lib/admin";
-import { formatDateTime } from "../lib/format";
-import { ESCALATION_REASON, ISSUE_CATEGORY, TICKET_STATUS, toiletName, toiletPlace, type Tone } from "../lib/labels";
-import { Badge } from "./ui";
+import { photoUrl, type Schemas } from "../../api/client";
+import { meQuery } from "./queries";
+import { formatDateTime } from "../../lib/format";
+import { ESCALATION_REASON, ISSUE_CATEGORY, TICKET_STATUS, toiletName, toiletPlace, type Tone } from "../../lib/labels";
+import { Badge } from "../../components/ui";
 
 export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
   const { data: me } = useSuspenseQuery(meQuery);
