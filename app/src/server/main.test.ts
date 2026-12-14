@@ -2,8 +2,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { getPlatformProxy } from "wrangler";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import type { Env } from "./env";
-import worker from "./index";
+import type { Env } from "./config/env";
+import worker from "./main";
 
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<Env>>>;
 let env: Env;

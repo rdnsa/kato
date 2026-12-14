@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { parseDate, periodRange, render, staffOption } from "./app";
-import { DUMMY_PASSWORD_HASH, fromBase64url, hashPassword, signTaskLink, verifyPassword, verifyTaskLink } from "./crypto";
-import { parsePhone, tickets } from "./domain";
-import { parseTelegramUpdate, telegramHtml } from "./integrations";
-import { checkJpeg } from "./jpeg";
-import { crc32 } from "./xlsx";
+import { render, staffOption } from "./application/dispatch";
+import { periodRange } from "./application/recap";
+import { parseDate } from "./application/time";
+import { parsePhone } from "./domain/people";
+import { tickets } from "./domain/ticket";
+import { DUMMY_PASSWORD_HASH, fromBase64url, hashPassword, signTaskLink, verifyPassword, verifyTaskLink } from "./infrastructure/crypto";
+import { checkJpeg } from "./infrastructure/jpeg";
+import { parseTelegramUpdate, telegramHtml } from "./infrastructure/telegram";
+import { crc32 } from "./infrastructure/xlsx";
 
 describe("crypto", () => {
   it("round-trips passwords and keeps the dummy hash well-formed", async () => {

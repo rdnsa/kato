@@ -3,7 +3,7 @@
   "name": "kato",
   // rdnsa Cloudflare account.
   "account_id": "2b672ad4e8f27a584bd22e9ec749e326",
-  "main": "src/server/index.ts",
+  "main": "src/server/main.ts",
   "compatibility_date": "2026-11-01",
   "assets": {
     "directory": "./dist",

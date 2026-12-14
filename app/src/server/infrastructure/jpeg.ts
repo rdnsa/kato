@@ -4,7 +4,7 @@
  * a JPEG of a sensible size and drop metadata segments, so GPS coordinates are never stored even
  * when a client skips the canvas step.
  */
-import { invalid } from "./domain";
+import { invalid } from "../domain/errors";
 
 export const UPLOAD_LIMIT_BYTES = 15 * 1024 * 1024;
 const MIN_SIDE = 320;

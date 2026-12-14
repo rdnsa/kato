@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { bpmn } from "./diagram.mjs";
-import { workbook } from "../../app/src/server/xlsx.ts";
+import { workbook } from "../../app/src/server/infrastructure/xlsx.ts";
 import { chapters } from "./isi.mjs";
 import { allCases } from "./testcase.mjs";
 

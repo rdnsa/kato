@@ -1,143 +1,19 @@
 /**
- * KATO domain: entities of the toilet-report workflow and the business rules from the system
- * proposal (BR-xx references). Nothing here performs I/O; use cases feed in time and data.
+ * The ticket aggregate and its business rules from the system proposal (BR-xx references).
+ * Nothing here performs I/O; use cases feed in time and data.
  */
-import type { components } from "../shared/api-contract";
+import type { components } from "../../shared/api-contract";
+import { invalid, ruleError } from "./errors";
 
 type S = components["schemas"];
 export type TicketStatus = S["TicketStatus"];
 export type AssignmentStatus = S["AssignmentStatus"];
 export type EscalationReason = S["EscalationReason"];
 export type IssueCategory = S["IssueCategory"];
-export type ToiletKind = S["ToiletKind"];
-export type OperationalSettings = S["OperationalSettings"];
-
-// Errors ----------------------------------------------------------------------------------
-
-export type Rule =
-  | "invalid_transition"
-  | "assignment_not_current"
-  | "assignment_closed"
-  | "deadline_passed"
-  | "deadline_not_reached";
-
-export type Failure =
-  | { kind: "not_found"; resource: string }
-  | { kind: "gone"; message: string }
-  | { kind: "validation"; field: string; message: string }
-  | { kind: "rule"; rule: Rule }
-  | { kind: "conflict" }
-  | { kind: "unauthorized" }
-  | { kind: "rate_limited"; retryAfterSecs: number }
-  | { kind: "unavailable"; service: string; detail: string };
-
-/** Every expected failure a use case can report; the HTTP layer maps each kind to one status. */
-export class AppError extends Error {
-  constructor(readonly failure: Failure) {
-    super("detail" in failure ? `${failure.kind}: ${failure.detail}` : failure.kind === "rule" ? failure.rule : failure.kind);
-  }
-}
-
-export const notFound = (resource: string) => new AppError({ kind: "not_found", resource });
-export const invalid = (field: string, message: string) => new AppError({ kind: "validation", field, message });
-export const ruleError = (rule: Rule) => new AppError({ kind: "rule", rule });
-export const unavailable = (service: string, detail: string) => new AppError({ kind: "unavailable", service, detail });
-export const isFailure = (e: unknown, kind: Failure["kind"]): e is AppError =>
-  e instanceof AppError && e.failure.kind === kind;
-
-// Labels ----------------------------------------------------------------------------------
-
-export const ISSUE_CATEGORIES: Record<IssueCategory, string> = {
-  dirty_floor: "Lantai kotor",
-  wet_floor: "Lantai becek",
-  odor: "Bau tidak sedap",
-  no_soap: "Sabun habis",
-  no_tissue: "Tisu habis",
-  water_problem: "Gangguan air",
-  clogged_toilet: "Kloset tersumbat/tidak bisa flush",
-  broken_fixture: "Fasilitas rusak",
-  trash_full: "Tempat sampah penuh",
-  other: "Lainnya",
-};
-
-export const TOILET_KINDS: Record<ToiletKind, string> = {
-  male: "Laki-laki",
-  female: "Perempuan",
-  accessible: "Disabilitas",
-  guest: "Tamu",
-  unisex: "Gabungan",
-};
-
-export const STATUS_LABELS: Record<TicketStatus, string> = {
-  validating: "Divalidasi",
-  rejected: "Ditolak",
-  duplicate: "Duplikat",
-  awaiting_acceptance: "Menunggu Petugas",
-  escalated: "Dieskalasi",
-  in_progress: "Dikerjakan",
-  resolved: "Selesai",
-};
-
-export const ESCALATION_LABELS: Record<EscalationReason, string> = {
-  no_active_pic: "Tidak ada petugas aktif yang bisa dihubungi lewat Telegram",
-  response_timeout: "PIC tidak merespons sebelum batas waktu",
-  declined: "PIC menolak tugas",
-  ai_unavailable: "Validasi AI tidak tersedia, perlu keputusan supervisor",
-};
 
 /** Not finished yet. Duplicate detection compares against these (BR-12). */
 export const ACTIVE_STATUSES: TicketStatus[] = ["validating", "awaiting_acceptance", "escalated", "in_progress"];
 export const OPEN_ASSIGNMENT: AssignmentStatus[] = ["pending", "notified", "accepted"];
-
-/** "Gedung C · Lt 4 · Laki-laki · WC 2": the kind is included because a floor often has a men's and a women's "WC 1". */
-export const locationLabel = (building: string, floor: number, kind: ToiletKind, label: string) =>
-  `${building} · Lt ${floor} · ${TOILET_KINDS[kind]} · ${label}`;
-
-export const isOneOf = <T extends string>(values: readonly T[] | Record<T, unknown>, value: unknown): value is T =>
-  typeof value === "string" && (Array.isArray(values) ? values.includes(value as T) : value in values);
-
-// Field rules -----------------------------------------------------------------------------
-
-export function requiredText(field: string, value: unknown, maxChars: number): string {
-  const trimmed = typeof value === "string" ? value.trim() : "";
-  if (!trimmed) throw invalid(field, "wajib diisi");
-  if ([...trimmed].length > maxChars) throw invalid(field, `maksimal ${maxChars} karakter`);
-  return trimmed;
-}
-
-/** International digits, e.g. `6281234567890`, from the formats people type in Indonesia. */
-export function parsePhone(input: unknown, field = "whatsapp"): string {
-  const digits = String(input ?? "").replace(/[\s\-().+]/g, "");
-  if (!/^\d+$/.test(digits)) throw invalid(field, "nomor hanya boleh berisi angka");
-  const international = digits.startsWith("0") ? `62${digits.slice(1)}` : digits.startsWith("8") ? `62${digits}` : digits;
-  if (international.length < 10 || international.length > 15) throw invalid(field, "panjang nomor tidak valid");
-  return international;
-}
-
-export function parseEmail(input: unknown): string {
-  const value = String(input ?? "").trim().toLowerCase();
-  const at = value.indexOf("@");
-  const local = value.slice(0, at);
-  const domain = value.slice(at + 1);
-  const valid =
-    value.length <= 254 &&
-    at > 0 &&
-    local.length > 0 &&
-    !domain.includes("@") &&
-    domain.includes(".") &&
-    !domain.startsWith(".") &&
-    !domain.endsWith(".") &&
-    !/\s/.test(value);
-  if (!valid) throw invalid("email", "format email tidak valid");
-  return value;
-}
-
-/** Length over composition rules, per NIST SP 800-63B. */
-export function validatePassword(password: unknown) {
-  const chars = [...String(password ?? "")].length;
-  if (chars < 10) throw invalid("password", "minimal 10 karakter");
-  if (chars > 128) throw invalid("password", "maksimal 128 karakter");
-}
 
 export const REPORT_MAX_CHARS = 1000;
 
@@ -149,78 +25,6 @@ export function parseDescription(input: unknown, minChars: number): string {
   if (chars > REPORT_MAX_CHARS) throw invalid("description", `maksimal ${REPORT_MAX_CHARS} karakter`);
   return trimmed;
 }
-
-export function validateToilet(input: { building: unknown; floor: unknown; kind: unknown; label: unknown }) {
-  const floor = Number(input.floor);
-  if (!Number.isInteger(floor) || floor < -5 || floor > 50) throw invalid("floor", "lantai di luar rentang wajar");
-  if (!isOneOf(TOILET_KINDS, input.kind)) throw invalid("kind", "peruntukan tidak dikenal");
-  return {
-    building: requiredText("building", input.building, 80),
-    floor,
-    kind: input.kind,
-    label: requiredText("label", input.label, 80),
-  };
-}
-
-export function validateAreaIds(ids: unknown): string[] {
-  const unique = [...new Set(Array.isArray(ids) ? ids.map(String) : [])].sort();
-  if (unique.length === 0) throw invalid("area_ids", "pilih minimal satu wilayah kerja");
-  return unique;
-}
-
-// Settings (BR-30) ------------------------------------------------------------------------
-
-export const DEFAULT_SETTINGS: OperationalSettings = {
-  response_timeout_minutes: 10,
-  min_description_chars: 15,
-  reports_per_device_per_hour: 5,
-  problem_toilet_threshold: 5,
-  monthly_report_day: 1,
-  monthly_report_hour: 7,
-  templates: {
-    assignment:
-      "*Tugas kebersihan baru* ({ticket})\n\n📍 {location}\n⚠️ Masalah: {issues}\n\n*Saran tugas:*\n{task}\n\n" +
-      "Detail tiket: {link}\n\nKetuk *Saya Kerjakan* di bawah dalam {minutes} menit.",
-    accepted:
-      "Terima kasih, tugas {ticket} tercatat sedang Anda kerjakan.\n\n📍 {location}\n{task}\n\n" +
-      "Setelah selesai, buka tautan ini dan ambil foto bukti langsung dengan kamera:\n{link}",
-    escalation:
-      "*Eskalasi tiket {ticket}*\n\n📍 {location}\n⚠️ Masalah: {issues}\nAlasan: {reason}\nPIC: {staff} {staff_phone}\n\n" +
-      "Dashboard: {link}\n\nKetuk nama petugas di bawah untuk meneruskan tugas.",
-  },
-};
-
-const RANGES: [keyof OperationalSettings, number, number][] = [
-  ["response_timeout_minutes", 1, 120],
-  ["min_description_chars", 5, 200],
-  ["reports_per_device_per_hour", 1, 100],
-  ["problem_toilet_threshold", 1, 1000],
-  ["monthly_report_day", 1, 28],
-  ["monthly_report_hour", 0, 23],
-];
-
-/** Missing fields fall back to defaults, like the stored revisions written by older versions. */
-export function validateSettings(input: unknown): OperationalSettings {
-  const raw = (input ?? {}) as Partial<OperationalSettings>;
-  const settings = { ...DEFAULT_SETTINGS, ...raw, templates: { ...DEFAULT_SETTINGS.templates, ...raw.templates } };
-  for (const [field, min, max] of RANGES) {
-    const value = settings[field];
-    if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) {
-      throw invalid(field, `harus di antara ${min} dan ${max}`);
-    }
-  }
-  for (const name of ["assignment", "accepted", "escalation"] as const) {
-    const body = settings.templates[name];
-    const field = `templates.${name}`;
-    if (typeof body !== "string" || !body.trim() || [...body].length > 2000) {
-      throw invalid(field, "wajib diisi, maksimal 2000 karakter");
-    }
-    if (!body.includes("{link}")) throw invalid(field, "harus memuat {link}");
-  }
-  return settings;
-}
-
-// Tickets and assignments -----------------------------------------------------------------
 
 export interface Ticket {
   id: string;
@@ -245,6 +49,17 @@ export interface Ticket {
   resolved_at: string | null;
   /** Optimistic-locking counter maintained by the repository. */
   version: number;
+}
+
+export interface Photo {
+  id: string;
+  storage_key: string;
+  /** Hash of the uploaded bytes; identical re-uploads are refused as proof (BR-21). */
+  sha256: string;
+  width: number;
+  height: number;
+  size_bytes: number;
+  created_at: string;
 }
 
 /** One attempt to hand a ticket to a staff member; a reassignment creates a new one (delegation history). */
