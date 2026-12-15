@@ -536,7 +536,85 @@ ${ul("Otomatis: dijalankan oleh tes di kode, sebagian besar lewat API dengan dat
 ${table(["Modul", "Jumlah", "Lulus", "Gagal", "Belum diuji"], [...testCases.map((m) => [m.name, m.rows]), ["Total", allCases]].map(([name, rows]) => [name, rows.length, ...["Lulus", "Gagal", "Belum diuji"].map((s) => count(rows, "status", s))]))}
 ${testCases.map((m, i) => `<h3>8.${i + 3} ${m.name}</h3><div class="kasus">${table(["ID", "Skenario", "Kondisi awal", "Langkah", "Data uji", "Hasil yang diharapkan", "Hasil aktual", "Status"], m.rows.map((r) => [`<span class="id">${r.id}</span><small>${r.req}</small>`, r.scenario, r.before, `<ol>${r.steps.map((s) => `<li>${s}</li>`).join("")}</ol>`, r.data, r.expected, r.actual, `${cell(r.status)}<small>${r.method}</small>`]))}</div>`).join("")}`;
 
+
+// Prices checked 15 Desember 2026; the sources are listed in 9.6.
+const KURS = 18421;
+const PPN = 0.11;
+const rp = (n) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
+const usd = (n) => n * KURS;
+const LOADS = [["Normal", 10], ["Ramai", 30]];
+const WA_PER_REPORT = 1.4; // one task to the PIC, plus 20% escalated to two supervisors
+const WA_RATE = 356.65; // Meta IDR rate card, utility, Indonesia
+const GEMINI_PER_REPORT = (3000 * 0.3 + 1000 * 2.5) / 1e6; // USD: 3k input incl. photo, 1k output incl. thinking
+const cost = {
+  workers: () => usd(5),
+  gemini: (reports) => usd(GEMINI_PER_REPORT * reports),
+  whatsapp: (reports) => reports * WA_PER_REPORT * WA_RATE,
+  vps: () => 209000,
+  backup: () => 20 * 1500,
+  domain: () => 209000 / 12,
+};
+const withTax = (n) => n * (1 + PPN);
+const scenarios = {
+  "A. Cloudflare + Telegram (saat ini)": (r) => [cost.workers(), cost.gemini(r)],
+  "B. Cloudflare + WhatsApp": (r) => [cost.workers(), cost.gemini(r), cost.whatsapp(r)],
+  "C. VPS + Telegram": (r) => [cost.vps(), cost.backup(), cost.domain(), cost.gemini(r)],
+  "D. VPS + WhatsApp": (r) => [cost.vps(), cost.backup(), cost.domain(), cost.gemini(r), cost.whatsapp(r)],
+};
+const monthly = (name, perDay) => withTax(scenarios[name](perDay * 30).reduce((a, b) => a + b, 0));
+
+const rab = () => `
+${p("RAB ini menghitung biaya operasional bulanan KATO untuk empat pilihan: tetap di Cloudflare atau pindah ke VPS, dan memakai Telegram (saat ini) atau WhatsApp untuk pesan ke petugas. Biaya pengembangan dan tenaga kerja tidak dihitung.")}
+<h3>9.1 Dasar perhitungan</h3>
+${table(["Asumsi", "Nilai", "Keterangan"], [
+  ["Kurs", `${rp(KURS)} per USD`, "JISDOR Bank Indonesia, 14 Desember 2026"],
+  ["Pajak", "PPN 11%", "Ditambahkan ke semua biaya, termasuk layanan luar negeri (PPN PMSE)"],
+  ["Laporan per bulan", LOADS.map(([n, d]) => `${n}: ${d * 30}`).join(", "), "Normal 10 laporan per hari, ramai 30 laporan per hari, untuk 46 toilet"],
+  ["Pesan WhatsApp berbayar", "1,4 per laporan", "1 pesan tugas ke PIC, ditambah 20% laporan dieskalasi ke 2 supervisor"],
+  ["Pemakaian AI", "3.000 token masuk dan 1.000 token keluar per laporan", "Foto, deskripsi, dan jawaban Gemini 3.5 Flash-Lite, termasuk token berpikir"],
+  ["Foto", "± 0,3 MB per foto, 2 foto per laporan", "Foto laporan dan foto bukti, ± 2 GB per tahun pada beban normal"],
+])}
+<h3>9.2 Rincian biaya per komponen</h3>
+${table(["Komponen", "Harga satuan", "Normal per bulan", "Ramai per bulan", "Catatan"], [
+  ["Cloudflare Workers Paid", "USD 5 per bulan", rp(cost.workers()), rp(cost.workers()), "Sudah termasuk 10 juta request dan 30 juta ms CPU. D1 (5 GB) dan R2 (10 GB) masih dalam kuota gratis"],
+  ["Gemini 3.5 Flash-Lite", "USD 0,30 per 1 juta token masuk, USD 2,50 per 1 juta token keluar", rp(cost.gemini(300)), rp(cost.gemini(900)), "Tier berbayar, agar data laporan tidak dipakai untuk melatih model"],
+  ["Telegram Bot API", "Gratis", "Rp0", "Rp0", "Tanpa biaya per pesan"],
+  ["WhatsApp Business Platform (Cloud API langsung dari Meta)", "Rp356,65 per pesan utilitas", rp(cost.whatsapp(300)), rp(cost.whatsapp(900)), "Pesan yang dikirim duluan oleh KATO memakai template berbayar. Balasan dalam 24 jam setelah petugas menekan tombol gratis sampai 1.000 pesan per bulan"],
+  ["Resend (email rekap)", "Gratis sampai 3.000 email per bulan", "Rp0", "Rp0", "Rekap bulanan hanya beberapa email"],
+  ["VPS Biznet Gio NEO Lite MS 4.2", "2 vCPU, 4 GB RAM, 60 GB SSD", rp(cost.vps()), rp(cost.vps()), "Harga Rp139.000 sampai Rp209.000 per bulan tergantung halaman; dihitung yang lebih tinggi"],
+  ["Snapshot cadangan VPS", "Rp1.500 per GB", rp(cost.backup()), rp(cost.backup()), "Satu snapshot ± 20 GB"],
+  ["Domain .com (khusus VPS)", "± Rp209.000 per tahun", rp(cost.domain()), rp(cost.domain()), "Cloudflare sudah memberi alamat workers.dev. VPS butuh domain untuk HTTPS dan webhook. SSL Let's Encrypt gratis"],
+])}
+<p>Angka di tabel ini belum termasuk PPN.</p>
+<h3>9.3 Total per skenario (termasuk PPN 11%)</h3>
+${table(["Skenario", "Normal per bulan", "Normal per tahun", "Ramai per bulan", "Ramai per tahun"],
+  Object.keys(scenarios).map((name) => [name, rp(monthly(name, 10)), rp(monthly(name, 10) * 12), rp(monthly(name, 30)), rp(monthly(name, 30) * 12)]))}
+<h3>9.4 Biaya awal dan hal yang perlu disiapkan</h3>
+${table(["Pilihan", "Yang perlu disiapkan"], [
+  ["WhatsApp", "Akun Meta Business yang terverifikasi atas nama UPI, nomor telepon khusus yang belum dipakai di aplikasi WhatsApp, template pesan yang disetujui Meta, dan metode pembayaran di akun Meta. Kode KATO saat ini memakai Telegram, jadi bagian pengiriman pesan dan tombol harus diganti ke WhatsApp Cloud API"],
+  ["Penyedia WhatsApp pihak ketiga (BSP)", "Biasanya menambah biaya langganan di atas tarif Meta. Tidak dihitung di sini karena tarifnya berbeda per penyedia"],
+  ["Gateway WhatsApp tidak resmi", "Tidak disarankan. Berisiko nomor diblokir WhatsApp dan tidak ada jaminan pesan terkirim"],
+  ["VPS", "KATO dibangun untuk Cloudflare (D1, R2, Cron Triggers). Di VPS perlu diganti ke SQLite atau PostgreSQL, penyimpanan file, dan cron biasa, lalu ada pekerjaan rutin: pembaruan sistem operasi, cadangan, sertifikat, dan pemantauan server"],
+])}
+<h3>9.5 Rekomendasi</h3>
+${p(
+  `Pilihan termurah dan paling sedikit perawatan adalah skenario A, ${rp(monthly("A. Cloudflare + Telegram (saat ini)", 10))} per bulan pada beban normal. Paket gratis Cloudflare sebenarnya cukup untuk jumlah request KATO, tetapi batas CPU 10 ms per request bisa terlampaui saat memproses foto atau membuat Excel, jadi paket berbayar USD 5 lebih aman.`,
+  `Jika petugas lebih mudah dijangkau lewat WhatsApp, skenario B menambah sekitar ${rp(withTax(cost.whatsapp(300)))} per bulan pada beban normal. Biayanya naik seiring jumlah laporan.`,
+  "VPS lebih mahal, perlu domain dan perawatan server, dan butuh perubahan kode. VPS hanya masuk akal jika kampus mewajibkan server di dalam negeri atau sudah punya server sendiri.",
+)}
+<h3>9.6 Sumber harga</h3>
+${table(["Komponen", "Sumber"], [
+  ["WhatsApp", "developers.facebook.com/docs/whatsapp/pricing dan rate card IDR Meta (berlaku 1 Oktober 2026, tarif IDR Indonesia tidak berubah 1 Januari 2027)"],
+  ["Cloudflare", "developers.cloudflare.com/workers/platform/pricing, /d1/platform/pricing, /r2/pricing"],
+  ["Gemini", "aistudio.google.com/docs/pricing"],
+  ["Resend", "resend.com/pricing"],
+  ["VPS", "biznetgio.com/product/vps-linux dan biznetgio.com/pricelist"],
+  ["Domain", "Daftar harga registrar Indonesia (Rumahweb, DomaiNesia), harga perpanjangan"],
+  ["Kurs", "JISDOR Bank Indonesia, 14 Desember 2026"],
+])}
+<p>Harga bisa berubah. Periksa kembali di halaman resmi sebelum pengajuan anggaran.</p>`;
+
 export const chapters = [
   ["prd", "PRD", "Kebutuhan produk (PRD)", prd], ["bpmn", "BPMN", "Proses bisnis (BPMN as-is dan to-be)", proses], ["dfd", "DFD", "Aliran data (DFD)", alir], ["uml", "UML", "Diagram UML", uml],
-  ["teknis", "Teknis", "Dokumentasi teknis", teknis], ["panduan", "Panduan", "Panduan umum", panduan], ["pengujian", "Pengujian", "Dokumentasi pengujian", uji], ["testcase", "Test case", "Test case", kasus],
+  ["teknis", "Teknis", "Dokumentasi teknis", teknis], ["panduan", "Panduan", "Panduan umum", panduan], ["pengujian", "Pengujian", "Dokumentasi pengujian", uji], ["testcase", "Test case", "Test case", kasus], ["rab", "RAB", "Rencana anggaran biaya (RAB)", rab],
 ].map(([id, short, title, body], i) => ({ id, short, title: `${i + 1}. ${title}`, body: body() }));
